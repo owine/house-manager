@@ -1,6 +1,12 @@
 # syntax=docker/dockerfile:1.29.0@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+# The -alpine3.24 suffix is load-bearing, not cosmetic: the runtime stage copies
+# this image's node binary onto its own Alpine base, so the two must share a
+# release line (libstdc++/musl ABI). The suffixed tag is the same digest as bare
+# `26.13.1-alpine`, but Renovate's docker versioning keeps the suffix, so a node
+# bump can no longer move the line underneath the runtime. The runtime stage's
+# line tripwire enforces the match.
+FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
 # Installed with npm, not corepack: Node 25 stopped bundling corepack, so on
 # the 26 image `corepack enable` is command-not-found (exit 127). This is the
 # repo's one deliberate npm call, and the pnpm-only rule does not cover it:
@@ -104,13 +110,26 @@ RUN node scripts/prune-worker-tree.mjs
 # installed (the apk list below; verified with ldd -- missing ones show up as
 # "symbol not found" relocation errors, not at build time).
 #
-# The -alpine3.24 suffix MUST match the runtime base's Alpine line: it is the
-# third place that line is written (with renovate.json's apk `branch=` and
-# apk-arch-rerun.yml's `alpine-branch`). The undo checklist is in #734.
+# The -alpine3.24 suffix MUST match the runtime base's Alpine line. The line is
+# written in five places: the runtime `FROM alpine:3.24.x`, this tag, the `base`
+# stage's `node:…-alpine3.24`, renovate.json's apk `branch=`, and
+# apk-arch-rerun.yml's `alpine-branch`. The first three are checked against each
+# other by the line tripwire in the runtime stage; the last two are not (each
+# says in its own comment how it fails when stale). The undo checklist is #734.
 FROM postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f AS pgclient
 
 # --- runtime stage: minimal, prod-only deps + source files for tsx worker ---
-FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS runtime
+# Plain Alpine, not node:alpine. The runtime needs exactly one thing from the
+# node image, the `node` binary, which is copied from `base` below: the same
+# digest that ran `next build`, so runtime and build cannot disagree on version
+# and Renovate's toolchain-versions group (node image + .nvmrc + engines + pnpm)
+# still has a single Node reference to move. What this drops is npm, npx, the C
+# headers, docker-entrypoint.sh, the unused `node` user and the NODE_VERSION env:
+# none run in production, but npm's bundled dependency tree alone was 19 of the
+# image's 31 trivy findings (6 of its 7 HIGH+CRITICAL). The image runs as root,
+# as it did before. Alpine's own `nodejs-current` and the unofficial-builds musl
+# tarball were evaluated and rejected; reasoning in the PR that introduced this.
+FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf AS runtime
 # apk pins: Alpine 3.24, extracted natively by Renovate's dockerfile manager
 # (datasource `apk`) and looked up against the Alpine package index. The
 # release line lives in renovate.json's `registryUrls` (`branch=v3.24`) and
@@ -120,7 +139,13 @@ FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43dd
 # (worker/jobs/pg-dump.ts validates every dump with `pg_restore --list` before
 # giving it its final name) come from the `pgclient` stage above, not apk;
 # krb5-libs, libldap, lz4-libs and zstd-libs are their shared libraries (the
-# base already has libssl3/libcrypto3/zlib). pg_dump must be >= the server
+# base already has libssl3/libcrypto3/zlib).
+#
+# libstdc++ and libgcc are node's shared libraries, and libatomic is too on
+# x86_64 (aarch64 does not link it; it is installed on both to keep one list).
+# node:alpine installed these implicitly; plain Alpine does not. libstdc++ would
+# be needed even without node: sharp's addon links it. Found with `scanelf -n`
+# over node, every *.node addon, the Prisma schema engine and the pg binaries. pg_dump must be >= the server
 # major; server is pgvector:pg19, matched. scripts/smoke-image.sh runs the job
 # against PG_IMAGE, so a mismatch or a missing library fails the image smoke
 # test.
@@ -137,9 +162,30 @@ FROM node:26.13.1-alpine@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43dd
 RUN apk add --no-cache \
   curl=8.23.0-r0 \
   krb5-libs=1.22.3-r0 \
+  libatomic=15.2.0-r5 \
+  libgcc=15.2.0-r5 \
   libldap=2.6.15-r0 \
+  libstdc++=15.2.0-r5 \
   lz4-libs=1.10.0-r1 \
   zstd-libs=1.6.0-r1
+COPY --from=base /usr/local/bin/node /usr/local/bin/node
+# Line tripwire: node and pg_dump are binaries built on other images' Alpine,
+# so they must share this stage's release line (see the pgclient stage for the
+# five places it is written). Compares major.minor of /etc/alpine-release across
+# all three, then runs node: musl binds every symbol at load time, so
+# `node --version` proves the binary's whole libstdc++/libgcc import set
+# resolves here. Bind mounts leave nothing in a layer.
+RUN --mount=type=bind,from=base,source=/etc/alpine-release,target=/tmp/alpine-release.base \
+    --mount=type=bind,from=pgclient,source=/etc/alpine-release,target=/tmp/alpine-release.pgclient \
+    own="$(cut -d. -f1,2 /etc/alpine-release)" \
+  && for f in /tmp/alpine-release.base /tmp/alpine-release.pgclient; do \
+    other="$(cut -d. -f1,2 "$f")"; \
+    if [ "$other" != "$own" ]; then \
+      echo "${f##*.} stage is Alpine $other but runtime is Alpine $own: move all five places together (see the pgclient stage)." >&2; \
+      exit 1; \
+    fi; \
+  done \
+  && node --version
 # >>> TEMPORARY WORKAROUND, undo per #734 (see the pgclient stage) <<<
 # musl's default search path includes /usr/local/lib, so libpq needs no ldconfig.
 COPY --from=pgclient /usr/local/bin/pg_dump /usr/local/bin/pg_restore /usr/local/bin/
