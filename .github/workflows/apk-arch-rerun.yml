@@ -10,9 +10,10 @@ name: apk arch-lag rerun
 # Not a PR check: it runs on a schedule and on dispatch only, so it is
 # deliberately absent from ci-pass and from the ruleset's required checks.
 #
-# `alpine-branch` is the SECOND place the Alpine release line is written. Bump
-# it together with `branch=` in renovate.json's apk registryUrls. A stale value
-# fails safe (pins look missing, nothing is rerun) rather than wrong.
+# `alpine-branch` is one of five places the Alpine release line is written (the
+# Dockerfile's pgclient stage lists them all). Bump it together with `branch=`
+# in renovate.json's apk registryUrls. A stale value fails safe (pins look
+# missing, nothing is rerun) rather than wrong.
 
 on:
   schedule:

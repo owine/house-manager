@@ -130,6 +130,12 @@ because standalone's `server.js` binds localhost by default, which would
 leave the `HEALTHCHECK` curl (and everything outside the container) hitting
 nothing.
 
+The runtime stage is built on plain `alpine`, not `node:alpine`. Only the
+`node` binary is copied in, from the same `node` digest the build stages use,
+so there is no npm, npx or `docker-entrypoint.sh` in the image, and no `node`
+user (the container runs as root, as before). If a deployment sets
+`user: node` by name, switch it to a numeric uid.
+
 ### Health endpoints
 
 | Endpoint | Served by | Contract |
