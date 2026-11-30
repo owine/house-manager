@@ -107,7 +107,7 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@types/web-push": "3.6.4",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "axe-core": "4.14.1",
     "jsdom": "31.0.1",
     "knip": "6.48.0",
@@ -118,6 +118,6 @@
     "testcontainers": "12.2.2",
     "typescript": "7.0.2",
     "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vitest": "5.1.2"
   }
 }
