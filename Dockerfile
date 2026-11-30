@@ -4,8 +4,10 @@
 # this image's node binary onto its own Alpine base, so the two must share a
 # release line (libstdc++/musl ABI). The suffixed tag is the same digest as bare
 # `26.13.1-alpine`, but Renovate's docker versioning keeps the suffix, so a node
-# bump can no longer move the line underneath the runtime. The runtime stage's
-# line tripwire enforces the match.
+# bump can no longer move the line underneath the runtime. The line itself now
+# moves through the :alpine preset's `alpine line` PR, together with the
+# pgclient tag and the runtime base. The runtime stage's line tripwire enforces
+# the match.
 FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
 # Installed with npm, not corepack: Node 25 stopped bundling corepack, so on
 # the 26 image `corepack enable` is command-not-found (exit 127). This is the
@@ -113,9 +115,11 @@ RUN node scripts/prune-worker-tree.mjs
 # The -alpine3.24 suffix MUST match the runtime base's Alpine line. The line is
 # written in five places: the runtime `FROM alpine:3.24.x`, this tag, the `base`
 # stage's `node:…-alpine3.24`, renovate.json's apk `branch=`, and
-# apk-arch-rerun.yml's `alpine-branch`. The first three are checked against each
-# other by the line tripwire in the runtime stage; the last two are not (each
-# says in its own comment how it fails when stale). The undo checklist is #734.
+# apk-arch-rerun.yml's `alpine-branch`. The three FROM tags move together in the
+# :alpine preset's one `alpine line` PR and are checked against each other by
+# the line tripwire in the runtime stage. `branch=` and `alpine-branch` are
+# edited by hand on that same PR and are not checked (each says in its own
+# comment how it fails when stale). The undo checklist is #734.
 FROM postgres:19.0-alpine3.24@sha256:cac45fb483caee3668946088a1c0532db89d5285c28dbfeac889b4068296e06f AS pgclient
 
 # --- runtime stage: minimal, prod-only deps + source files for tsx worker ---

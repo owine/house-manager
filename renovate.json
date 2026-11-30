@@ -49,7 +49,7 @@
   ],
   "packageRules": [
     {
-      "description": "Alpine apk pins are extracted by Renovate's built-in dockerfile manager (>= 44.96.0) as datasource `apk`; the :alpine preset supplies the grouping, rangeStrategy and automerge posture but stays release-line agnostic, so this URL is where the Alpine release line is written for Renovate. Bump `branch=v3.24` when the base image crosses a release line (3.24 -> 3.25), together with the other four places the line is written: the runtime stage's `FROM alpine:3.24.x`, the `base` stage's `node:…-alpine3.24` and the `pgclient` stage's `postgres:…-alpine3.24` (a Dockerfile build tripwire fails if those three disagree), and `alpine-branch` in .github/workflows/apk-arch-rerun.yml (a stale one fails safe, it just stops rerunning arch-lag failures). A Renovate PR moving `alpine` to 3.25 is gated to manual review by the :alpine preset; expect it to fail that tripwire until the rest move with it. `components=main,community` merges both indexes in a single lookup (registryStrategy 'merge'), so community packages need no separate registryUrls override.",
+      "description": "Alpine apk pins are extracted by Renovate's built-in dockerfile manager (>= 44.96.0) as datasource `apk`; the :alpine preset supplies the grouping, rangeStrategy and automerge posture but stays release-line agnostic, so this URL is where the Alpine release line is written for Renovate. A line crossing (3.24 -> 3.25) arrives as one manually reviewed `alpine line` PR (grouped by the last packageRule below) that moves the runtime stage's `FROM alpine:`, the `base` stage's `node:…-alpine3.24` tag and the `pgclient` stage's `postgres:…-alpine3.24` tag, with their digests, so the Dockerfile build tripwire that checks those three against each other passes on it. On that PR a human bumps `branch=` here, `alpine-branch` in .github/workflows/apk-arch-rerun.yml (a stale one fails safe, it just stops rerunning arch-lag failures), and the apk pins: Renovate reads registryUrls from the base branch, so it cannot look the pins up on the new line until that PR is merged. `components=main,community` merges both indexes in a single lookup (registryStrategy 'merge'), so community packages need no separate registryUrls override.",
       "matchDatasources": ["apk"],
       "registryUrls": [
         "https://dl-cdn.alpinelinux.org/alpine?branch=v3.24&components=main,community&arch=x86_64"
@@ -72,7 +72,7 @@
       "groupName": "meilisearch"
     },
     {
-      "description": "Same lockstep as the `meilisearch` group above, for Postgres. Pinned in four places across three managers: docker-compose.yml, ci.yml service containers, tests/integration/setup.ts and scripts/smoke-image.sh. It must be pgvector/pgvector rather than plain postgres — the squashed migration runs CREATE EXTENSION vector and `migrate deploy` fails without it — so a bump landing in only some of the four means the smoke test or the integration suite runs a different major than production. `postgres` (the official image) is here for the Dockerfile's `pgclient` stage, which supplies pg_dump/pg_restore while Alpine lacks postgresql19-client: the client must stay >= the server major, so it moves in the same PR as the server. Without this rule it would fall into the preset's `dockerfile bases` group and bump on its own; like the `playwright` rule above, it wins only because local packageRules are appended after `extends`.",
+      "description": "Same lockstep as the `meilisearch` group above, for Postgres. Pinned in four places across three managers: docker-compose.yml, ci.yml service containers, tests/integration/setup.ts and scripts/smoke-image.sh. It must be pgvector/pgvector rather than plain postgres — the squashed migration runs CREATE EXTENSION vector and `migrate deploy` fails without it — so a bump landing in only some of the four means the smoke test or the integration suite runs a different major than production. `postgres` (the official image) is here for the Dockerfile's `pgclient` stage, which supplies pg_dump/pg_restore while Alpine lacks postgresql19-client: the client must stay >= the server major, so it moves in the same PR as the server. Its Alpine line is the exception: matchPackageNames also catches the `postgres` image's `alpine line` dep, so the last packageRule in this list takes that dep back out. Without this rule it would fall into the preset's `dockerfile bases` group and bump on its own; like the `playwright` rule above, it wins only because local packageRules are appended after `extends`.",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["pgvector/pgvector", "postgres"],
       "groupName": "postgres"
@@ -82,6 +82,11 @@
       "matchManagers": ["custom.regex"],
       "matchDatasources": ["docker"],
       "pinDigests": false
+    },
+    {
+      "description": "Collects every `alpine line` dep (depType `alpine-line`, emitted by the :alpine preset for each digest-pinned `image:X.Y.Z-alpineA.B` tag) into the preset's single `alpine line` group. Local name-keyed groups (the `postgres` one above) also capture `alpine line` deps: matchPackageNames matches packageName, which a line dep shares with its image, and local packageRules run after every preset, so without this rule the `postgres:…-alpineX.Y` line move lands on renovate/postgres. This rule must stay LAST so the runtime `alpine:`, `node:…-alpineX.Y` and `postgres:…-alpineX.Y` tags cross in one PR. Do NOT use a negated matchDepTypes on the `postgres` rule instead: deps with no depType would stop matching it. It does nothing until owine/renovate-config#187 is live.",
+      "matchDepTypes": ["alpine-line"],
+      "groupName": "alpine line"
     }
   ]
 }
