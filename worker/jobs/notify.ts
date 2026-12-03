@@ -1,11 +1,15 @@
+import * as Sentry from '@sentry/node';
 import { prisma } from '@/lib/db';
 import { reminderEmail } from '@/lib/email/templates/reminder';
 import { getEnv } from '@/lib/env';
 import { getHouseTimezone } from '@/lib/house-profile/queries';
+import { getLogger } from '@/lib/logger';
 import { sendEmail } from '@/lib/notifications/email';
 import { readNotificationPrefs } from '@/lib/notifications/prefs';
 import { sendPush } from '@/lib/notifications/push';
 import { isInQuietWindow, nextNonQuietTime } from '@/lib/notifications/quiet-hours';
+
+const log = getLogger('worker.notify');
 
 export type NotifyJob = {
   reminderId: string;
@@ -13,6 +17,46 @@ export type NotifyJob = {
   channel: 'push' | 'email';
   cycle: string;
 };
+
+/**
+ * The pg-boss handler (worker/index.ts registers it with `includeMetadata`).
+ *
+ * pg-boss records a handler failure and retries it, but reports nothing: its
+ * 'error' event covers fetch/heartbeat/shutdown, not handlers. So a failure
+ * that outlives its retries would leave no signal anywhere. warn while
+ * retries remain; report the last one. Without metadata, assume last. Same
+ * shape as handleClassifyIncomingEmail.
+ */
+export async function handleNotifyJobs(
+  jobs: {
+    data: NotifyJob;
+    retryCount?: number;
+    retryLimit?: number;
+  }[],
+  enqueueLater: (data: NotifyJob, when: Date) => Promise<void>,
+): Promise<void> {
+  for (const job of jobs) {
+    try {
+      await handleNotify(job.data, { enqueueLater: (when) => enqueueLater(job.data, when) });
+    } catch (err) {
+      const { retryCount, retryLimit } = job;
+      const last = retryCount === undefined || retryLimit === undefined || retryCount >= retryLimit;
+      if (last) {
+        Sentry.captureException(err);
+        log.error(
+          { err, ...job.data, retryCount, retryLimit },
+          'notify: failed on its last attempt',
+        );
+      } else {
+        log.warn(
+          { err, ...job.data, retryCount, retryLimit },
+          'notify: failed; pg-boss will retry',
+        );
+      }
+      throw err;
+    }
+  }
+}
 
 export async function handleNotify(
   payload: NotifyJob,
@@ -54,18 +98,20 @@ export async function handleNotify(
     return;
   }
 
-  // Insert log first; rely on unique constraint to dedupe.
-  let logId: string;
-  try {
-    const log = await prisma.notificationLog.create({
-      data: { ...payload, status: 'queued' },
-      select: { id: true },
-    });
-    logId = log.id;
-  } catch {
-    // Unique-constraint violation = already notified for this cycle.
-    return;
-  }
+  // Claim the cycle before sending: the unique key on (reminderId, userId,
+  // channel, cycle) is the dedupe. skipDuplicates is ON CONFLICT DO NOTHING,
+  // so a duplicate returns no row instead of raising -- Postgres logs every
+  // raised unique violation as an ERROR, handled or not -- and any other
+  // failure propagates: pg-boss retries it and keeps the failed job, where a
+  // bare catch used to make it vanish. (With no row written, the next tick
+  // re-enqueues it either way.)
+  const [log] = await prisma.notificationLog.createManyAndReturn({
+    data: [{ ...payload, status: 'queued' }],
+    skipDuplicates: true,
+    select: { id: true },
+  });
+  if (!log) return; // already notified for this cycle
+  const logId = log.id;
 
   const env = getEnv();
   const url = `${env.APP_URL ?? ''}/reminders/${reminder.id}`;

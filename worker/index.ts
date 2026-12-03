@@ -19,7 +19,7 @@ import {
   type ExtractAttachmentTextJob,
   handleExtractAttachmentText,
 } from './jobs/extract-attachment-text';
-import { handleNotify, type NotifyJob } from './jobs/notify';
+import { handleNotifyJobs, type NotifyJob } from './jobs/notify';
 import { handleNotifyLogSweep } from './jobs/notify-log-sweep';
 import { handlePgDump } from './jobs/pg-dump';
 import { handleRemindersTick } from './jobs/reminders-tick';
@@ -75,15 +75,13 @@ async function main() {
     });
   });
 
-  await boss.work<NotifyJob>(Queue.Notify, { batchSize: 4 }, async (jobs) => {
-    for (const job of jobs) {
-      await handleNotify(job.data, {
-        enqueueLater: async (when) => {
-          await boss.send(Queue.Notify, job.data, { startAfter: when });
-        },
-      });
-    }
-  });
+  // `includeMetadata` hands the handler retryCount/retryLimit, so it can tell
+  // a retryable failure (warn) from the last one (reported).
+  await boss.work<NotifyJob>(Queue.Notify, { batchSize: 4, includeMetadata: true }, (jobs) =>
+    handleNotifyJobs(jobs, async (data, when) => {
+      await boss.send(Queue.Notify, data, { startAfter: when });
+    }),
+  );
 
   // Missed-tick recovery: process any reminders that came due during a worker
   // outage. The existing handleRemindersTick scans past-due reminders and the
