@@ -1,11 +1,15 @@
+import * as Sentry from '@sentry/node';
 import { prisma } from '@/lib/db';
 import { reminderEmail } from '@/lib/email/templates/reminder';
 import { getEnv } from '@/lib/env';
 import { getHouseTimezone } from '@/lib/house-profile/queries';
+import { getLogger } from '@/lib/logger';
 import { sendEmail } from '@/lib/notifications/email';
 import { readNotificationPrefs } from '@/lib/notifications/prefs';
 import { sendPush } from '@/lib/notifications/push';
 import { isInQuietWindow, nextNonQuietTime } from '@/lib/notifications/quiet-hours';
+
+const log = getLogger('worker.notify');
 
 export type NotifyJob = {
   reminderId: string;
@@ -13,6 +17,46 @@ export type NotifyJob = {
   channel: 'push' | 'email';
   cycle: string;
 };
+
+/**
+ * The pg-boss handler (worker/index.ts registers it with `includeMetadata`).
+ *
+ * pg-boss records a handler failure and retries it, but reports nothing: its
+ * 'error' event covers fetch/heartbeat/shutdown, not handlers. So a failure
+ * that outlives its retries would leave no signal anywhere. warn while
+ * retries remain; report the last one. Without metadata, assume last. Same
+ * shape as handleClassifyIncomingEmail.
+ */
+export async function handleNotifyJobs(
+  jobs: {
+    data: NotifyJob;
+    retryCount?: number;
+    retryLimit?: number;
+  }[],
+  enqueueLater: (data: NotifyJob, when: Date) => Promise<void>,
+): Promise<void> {
+  for (const job of jobs) {
+    try {
+      await handleNotify(job.data, { enqueueLater: (when) => enqueueLater(job.data, when) });
+    } catch (err) {
+      const { retryCount, retryLimit } = job;
+      const last = retryCount === undefined || retryLimit === undefined || retryCount >= retryLimit;
+      if (last) {
+        Sentry.captureException(err);
+        log.error(
+          { err, ...job.data, retryCount, retryLimit },
+          'notify: failed on its last attempt',
+        );
+      } else {
+        log.warn(
+          { err, ...job.data, retryCount, retryLimit },
+          'notify: failed; pg-boss will retry',
+        );
+      }
+      throw err;
+    }
+  }
+}
 
 export async function handleNotify(
   payload: NotifyJob,

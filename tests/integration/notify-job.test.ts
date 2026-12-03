@@ -19,6 +19,13 @@ vi.mock('@/lib/notifications/email', () => ({
   }),
 }));
 
+const sentryCaptured: unknown[] = [];
+vi.mock('@sentry/node', () => ({
+  captureException: vi.fn((e: unknown) => {
+    sentryCaptured.push(e);
+  }),
+}));
+
 vi.mock('@/lib/env', () => ({
   getEnv: vi.fn(() => ({
     APP_URL: 'http://localhost:3000',
@@ -26,6 +33,7 @@ vi.mock('@/lib/env', () => ({
 }));
 
 let ctx: IntegrationContext;
+let handleNotifyJobs: typeof import('@/worker/jobs/notify').handleNotifyJobs;
 let userId: string;
 let reminderId: string;
 let handleNotify: (
@@ -38,6 +46,7 @@ beforeAll(async () => {
   ctx = await setupIntegration();
   const mod = await import('@/worker/jobs/notify');
   handleNotify = mod.handleNotify;
+  handleNotifyJobs = mod.handleNotifyJobs;
 }, 180_000);
 
 afterAll(async () => {
@@ -47,6 +56,7 @@ afterAll(async () => {
 beforeEach(async () => {
   sentPushes.length = 0;
   sentEmails.length = 0;
+  sentryCaptured.length = 0;
   await ctx.prisma.notificationLog.deleteMany();
   await ctx.prisma.pushSubscription.deleteMany();
   await ctx.prisma.reminder.deleteMany();
@@ -66,6 +76,26 @@ beforeEach(async () => {
   });
   reminderId = r.id;
 });
+
+/**
+ * Makes every notification_logs insert raise, for real, for the duration of
+ * `fn` -- independent of which Prisma method does the insert. The database is
+ * this file's own, so the trigger can't leak into another suite.
+ */
+async function withFailingLogInsert(fn: () => Promise<void>): Promise<void> {
+  await ctx.prisma.$executeRawUnsafe(
+    `CREATE FUNCTION fail_log_insert() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'simulated outage'; END $$ LANGUAGE plpgsql`,
+  );
+  await ctx.prisma.$executeRawUnsafe(
+    'CREATE TRIGGER fail_log_insert BEFORE INSERT ON notification_logs FOR EACH ROW EXECUTE FUNCTION fail_log_insert()',
+  );
+  try {
+    await fn();
+  } finally {
+    await ctx.prisma.$executeRawUnsafe('DROP TRIGGER fail_log_insert ON notification_logs');
+    await ctx.prisma.$executeRawUnsafe('DROP FUNCTION fail_log_insert()');
+  }
+}
 
 describe('handleNotify', () => {
   it('inserts a NotificationLog with status=sent on push success', async () => {
@@ -93,27 +123,55 @@ describe('handleNotify', () => {
     // Only a duplicate means "already notified". A bare catch used to read any
     // failure (a dropped connection, a lock timeout) that way too: no retry,
     // no failed job, no trace -- only the next tick's re-enqueue, so a
-    // persistent failure went unseen for good. A trigger makes the insert fail
-    // for real without tying the test to the Prisma method under it; the
-    // database is this file's own.
+    // persistent failure went unseen for good.
     await ctx.prisma.pushSubscription.create({
       data: { userId, endpoint: 'e1', p256dh: 'p1', auth: 'a1' },
     });
-    await ctx.prisma.$executeRawUnsafe(
-      `CREATE FUNCTION fail_log_insert() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'simulated outage'; END $$ LANGUAGE plpgsql`,
-    );
-    await ctx.prisma.$executeRawUnsafe(
-      'CREATE TRIGGER fail_log_insert BEFORE INSERT ON notification_logs FOR EACH ROW EXECUTE FUNCTION fail_log_insert()',
-    );
-    try {
+    await withFailingLogInsert(async () => {
       await expect(
         handleNotify({ reminderId, userId, channel: 'push', cycle: 'C1' }),
       ).rejects.toThrow(/simulated outage/);
-      expect(sentPushes).toHaveLength(0);
-    } finally {
-      await ctx.prisma.$executeRawUnsafe('DROP TRIGGER fail_log_insert ON notification_logs');
-      await ctx.prisma.$executeRawUnsafe('DROP FUNCTION fail_log_insert()');
-    }
+    });
+    expect(sentPushes).toHaveLength(0);
+  });
+
+  // pg-boss records a handler failure and retries it, but reports nothing, so
+  // the batch handler has to: warn while retries remain, report the last one.
+  it('a failure with retries left is rethrown for pg-boss but not reported', async () => {
+    await withFailingLogInsert(async () => {
+      await expect(
+        handleNotifyJobs(
+          [
+            {
+              data: { reminderId, userId, channel: 'push', cycle: 'C1' },
+              retryCount: 0,
+              retryLimit: 2,
+            },
+          ],
+          async () => {},
+        ),
+      ).rejects.toThrow(/simulated outage/);
+    });
+    expect(sentryCaptured).toHaveLength(0);
+  });
+
+  it('a failure on the last attempt is reported, then rethrown', async () => {
+    await withFailingLogInsert(async () => {
+      await expect(
+        handleNotifyJobs(
+          [
+            {
+              data: { reminderId, userId, channel: 'push', cycle: 'C1' },
+              retryCount: 2,
+              retryLimit: 2,
+            },
+          ],
+          async () => {},
+        ),
+      ).rejects.toThrow(/simulated outage/);
+    });
+    expect(sentryCaptured).toHaveLength(1);
+    expect(String(sentryCaptured[0])).toMatch(/simulated outage/);
   });
 
   it('logs status=skipped when no push subscriptions', async () => {
