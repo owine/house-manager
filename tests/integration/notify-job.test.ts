@@ -89,6 +89,33 @@ describe('handleNotify', () => {
     expect(sentPushes).toHaveLength(0); // no new push was sent
   });
 
+  it('throws when the log insert fails for any reason but a duplicate, so pg-boss retries', async () => {
+    // Only a duplicate means "already notified". A bare catch used to read any
+    // failure (a dropped connection, a lock timeout) that way too: no retry,
+    // no failed job, no trace -- only the next tick's re-enqueue, so a
+    // persistent failure went unseen for good. A trigger makes the insert fail
+    // for real without tying the test to the Prisma method under it; the
+    // database is this file's own.
+    await ctx.prisma.pushSubscription.create({
+      data: { userId, endpoint: 'e1', p256dh: 'p1', auth: 'a1' },
+    });
+    await ctx.prisma.$executeRawUnsafe(
+      `CREATE FUNCTION fail_log_insert() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'simulated outage'; END $$ LANGUAGE plpgsql`,
+    );
+    await ctx.prisma.$executeRawUnsafe(
+      'CREATE TRIGGER fail_log_insert BEFORE INSERT ON notification_logs FOR EACH ROW EXECUTE FUNCTION fail_log_insert()',
+    );
+    try {
+      await expect(
+        handleNotify({ reminderId, userId, channel: 'push', cycle: 'C1' }),
+      ).rejects.toThrow(/simulated outage/);
+      expect(sentPushes).toHaveLength(0);
+    } finally {
+      await ctx.prisma.$executeRawUnsafe('DROP TRIGGER fail_log_insert ON notification_logs');
+      await ctx.prisma.$executeRawUnsafe('DROP FUNCTION fail_log_insert()');
+    }
+  });
+
   it('logs status=skipped when no push subscriptions', async () => {
     await handleNotify({ reminderId, userId, channel: 'push', cycle: 'C1' });
     const log = await ctx.prisma.notificationLog.findFirst({ where: { reminderId, cycle: 'C1' } });

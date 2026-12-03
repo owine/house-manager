@@ -54,18 +54,20 @@ export async function handleNotify(
     return;
   }
 
-  // Insert log first; rely on unique constraint to dedupe.
-  let logId: string;
-  try {
-    const log = await prisma.notificationLog.create({
-      data: { ...payload, status: 'queued' },
-      select: { id: true },
-    });
-    logId = log.id;
-  } catch {
-    // Unique-constraint violation = already notified for this cycle.
-    return;
-  }
+  // Claim the cycle before sending: the unique key on (reminderId, userId,
+  // channel, cycle) is the dedupe. skipDuplicates is ON CONFLICT DO NOTHING,
+  // so a duplicate returns no row instead of raising -- Postgres logs every
+  // raised unique violation as an ERROR, handled or not -- and any other
+  // failure propagates: pg-boss retries it and keeps the failed job, where a
+  // bare catch used to make it vanish. (With no row written, the next tick
+  // re-enqueues it either way.)
+  const [log] = await prisma.notificationLog.createManyAndReturn({
+    data: [{ ...payload, status: 'queued' }],
+    skipDuplicates: true,
+    select: { id: true },
+  });
+  if (!log) return; // already notified for this cycle
+  const logId = log.id;
 
   const env = getEnv();
   const url = `${env.APP_URL ?? ''}/reminders/${reminder.id}`;
