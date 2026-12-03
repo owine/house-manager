@@ -204,4 +204,45 @@ describe('handleRemindersTick lead window (house timezone)', () => {
     );
     expect(r.enqueued).toBe(2); // push + email
   });
+
+  // notify defers a job that lands in quiet hours WITHOUT writing a log row, so
+  // the tick's log check can't see it. When the tick enqueued during the window,
+  // every 5-minute tick added another deferred job (~108 over 22:00-07:00), and
+  // at 07:00 all but one died on the notification_logs unique key: a burst of
+  // Postgres ERRORs and pg-boss jobs, every night, per reminder/user/channel.
+  describe('quiet hours', () => {
+    beforeEach(async () => {
+      await ctx.prisma.user.update({
+        where: { id: userId },
+        data: {
+          notificationPrefs: {
+            pushEnabled: true,
+            emailEnabled: true,
+            quietStart: '22:00',
+            quietEnd: '07:00',
+          },
+        },
+      });
+    });
+
+    it('does not enqueue inside the quiet window', async () => {
+      await seedDueJul15();
+      // 02:00 CDT on Jul 15: due today, but inside 22:00-07:00.
+      const r = await handleRemindersTick(
+        { enqueue: async () => {} },
+        new Date('2026-07-15T07:00:00Z'),
+      );
+      expect(r.enqueued).toBe(0);
+    });
+
+    it('enqueues on the first tick at quietEnd', async () => {
+      await seedDueJul15();
+      // 07:00 CDT on Jul 15: the window's end is exclusive.
+      const r = await handleRemindersTick(
+        { enqueue: async () => {} },
+        new Date('2026-07-15T12:00:00Z'),
+      );
+      expect(r.enqueued).toBe(2);
+    });
+  });
 });

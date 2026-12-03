@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import { getHouseTimezone } from '@/lib/house-profile/queries';
 import { readNotificationPrefs } from '@/lib/notifications/prefs';
+import { isInQuietWindow } from '@/lib/notifications/quiet-hours';
 import { MAX_LEAD_TIME_DAYS } from '@/lib/reminders/schema';
 import { startOfDayUtc } from '@/lib/time/tz';
 
@@ -21,7 +22,8 @@ export async function handleRemindersTick(
   // them directly and the lead window opens `offset` hours early -- in Chicago a
   // 0-lead reminder emailed at 7pm the night before it was due. Reduce `now` to
   // the house day first, so both sides of every comparison below are day-aligned.
-  const today = startOfDayUtc(now, await getHouseTimezone());
+  const tz = await getHouseTimezone();
+  const today = startOfDayUtc(now, tz);
 
   // Size the look-ahead window to the largest active leadTimeDays. The cap is
   // the schema's own limit: a tighter one (it was 30) kept a 90-day-lead
@@ -98,6 +100,13 @@ export async function handleRemindersTick(
       });
       if (!user) continue;
       const prefs = readNotificationPrefs(user.notificationPrefs);
+      // Hold off until the window closes; the first tick after quietEnd sends.
+      // notify defers a job that lands in quiet hours without writing a log
+      // row, so the log check below can't see it: enqueueing here added one
+      // more deferred job per tick, and at quietEnd all but one of them died
+      // on the notification_logs unique key. notify keeps its own check for a
+      // job enqueued just before the window opens.
+      if (isInQuietWindow(now, prefs, tz)) continue;
       const channels: ('push' | 'email')[] = [];
       if (prefs.pushEnabled) channels.push('push');
       if (prefs.emailEnabled) channels.push('email');
