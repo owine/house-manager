@@ -8,7 +8,7 @@
 # moves through the :alpine preset's `alpine line` PR, together with the
 # pgclient tag and the runtime base. The runtime stage's line tripwire enforces
 # the match.
-FROM node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5 AS base
+FROM node:26.14.0-alpine3.24@sha256:0b8e30cad39525bc7475b098af04fae90f37a981945a51bc129288087ec9129f AS base
 # Installed with npm, not corepack: Node 25 stopped bundling corepack, so on
 # the 26 image `corepack enable` is command-not-found (exit 127). This is the
 # repo's one deliberate npm call, and the pnpm-only rule does not cover it:
