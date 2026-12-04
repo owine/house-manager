@@ -197,8 +197,8 @@ every image build (#538) while guarding nothing.
 
 The image ships no pnpm, and no npm either: the runtime stage is plain
 `alpine` with only the `node` binary copied from the `base` stage's digest, so
-the Alpine release line is written in five places that must move together
-(listed at the Dockerfile's `pgclient` stage; a build tripwire checks the three
+the Alpine release line is written in four places that must move together
+(listed at the Dockerfile's runtime-stage line tripwire, which checks the two
 image tags against each other). Both roles invoke tooling by explicit path
 (`node_modules/.bin/tsx`, `node_modules/.bin/prisma`); web runs
 `node web/server.js`, not `next start`.
