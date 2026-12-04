@@ -2900,8 +2900,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  baseline-browser-mapping@2.11.41:
-    resolution: {integrity: sha512-yjL/sZCpbpL0ocwmrUe1YFUelyMcifcByF4UYCBDyubFXQRs3lUjo9VoPKdjoFFhmzLAAGNJb1GBBCQJ6B4eyg==}
+  baseline-browser-mapping@2.11.42:
+    resolution: {integrity: sha512-zZavzWoNo65+3gcv5AQetEgQ86Rbsge3QPe3wjQFjl1D4/mYzqreOR6DkE0SMMBqYr95w0mLi+69+V0SSeOStQ==}
     engines: {node: '>=6.0.0'}
     hasBin: true
 
@@ -3284,8 +3284,8 @@ packages:
   effect@3.20.0:
     resolution: {integrity: sha512-qMLfDJscrNG8p/aw+IkT9W7fgj50Z4wG5bLBy0Txsxz8iUHjDIkOgO3SV0WZfnQbNG2VJYb0b+rDLMrhM4+Krw==}
 
-  electron-to-chromium@1.5.499:
-    resolution: {integrity: sha512-KL/e9LV9Mob963lR3AGbdrOT5YhPpCLu/0cnZe0MQrFxo7mwOyLxNab48rqRNxSF9U4UAZnz/uzlhwP8dGGv7g==}
+  electron-to-chromium@1.5.500:
+    resolution: {integrity: sha512-vdI9K5/1kA1uX+TrzlCLM86I35h1xTJ6i0v6ubsujMUXuC2VqvDHmAY4kaJ2vNC1Lbvejq/5GI9xWMJrruCaZw==}
 
   elkjs@0.11.1:
     resolution: {integrity: sha512-zxxR9k+rx5ktMwT/FwyLdPCrq7xN6e4VGGHH8hA01vVYKjTFik7nHOxBnAYtrgYUB1RpAiLvA1/U2YraWxyKKg==}
@@ -7514,7 +7514,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  baseline-browser-mapping@2.11.41: {}
+  baseline-browser-mapping@2.11.42: {}
 
   bcp-47-match@2.0.3: {}
 
@@ -7556,9 +7556,9 @@ snapshots:
 
   browserslist@4.29.6:
     dependencies:
-      baseline-browser-mapping: 2.11.41
+      baseline-browser-mapping: 2.11.42
       caniuse-lite: 1.0.30001829
-      electron-to-chromium: 1.5.499
+      electron-to-chromium: 1.5.500
       node-releases: 2.0.67
       update-browserslist-db: 1.4.0(browserslist@4.29.6)
 
@@ -7873,7 +7873,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       fast-check: 3.23.2
 
-  electron-to-chromium@1.5.499: {}
+  electron-to-chromium@1.5.500: {}
 
   elkjs@0.11.1: {}
 
@@ -9018,7 +9018,7 @@ snapshots:
     dependencies:
       '@next/env': 16.4.6
       '@swc/helpers': 0.5.23
-      baseline-browser-mapping: 2.11.41
+      baseline-browser-mapping: 2.11.42
       caniuse-lite: 1.0.30001829
       postcss: 8.5.23
       react: 19.3.1
