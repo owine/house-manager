@@ -71,7 +71,7 @@
     "next-themes": "0.4.6",
     "pdf-to-png-converter": "4.3.0",
     "pg": "8.23.1",
-    "pg-boss": "12.40.0",
+    "pg-boss": "12.40.1",
     "pino": "10.4.0",
     "prisma": "7.10.1",
     "react": "19.3.1",
