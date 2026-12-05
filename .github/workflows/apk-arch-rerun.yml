@@ -30,7 +30,7 @@ permissions:
 
 jobs:
   rerun:
-    uses: owine/renovate-config/.github/workflows/apk-arch-rerun.yml@cd2f3e0e220ecc8fe59b6127669d2293ad9f5389 # main
+    uses: owine/renovate-config/.github/workflows/apk-arch-rerun.yml@f09445efad034edfb30556d5049580d2d62bb818 # main
     with:
       workflow: ci.yml # the workflow that builds the image on PRs
       dockerfile: Dockerfile # the Alpine line is read from it, per PR head
