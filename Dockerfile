@@ -149,18 +149,19 @@ COPY --from=base /usr/local/bin/node /usr/local/bin/node
 # `node --version` proves the binary's whole libstdc++/libgcc import set
 # resolves here. Bind mounts leave nothing in a layer.
 #
-# The Alpine release line is written in four places that must move together:
-# the runtime `FROM alpine:3.25.x`, the `base` stage's `node:…-alpine3.25`,
-# renovate.json's apk `branch=`, and apk-arch-rerun.yml's `alpine-branch`. The
-# two FROM tags move together in the :alpine preset's one `alpine line` PR and
-# are checked against each other here. `branch=` and `alpine-branch` are edited
-# by hand on that same PR, along with the apk pins above, and are not checked
-# (each says in its own comment how it fails when stale).
+# The Alpine release line is written in three places that must move together:
+# the runtime `FROM alpine:3.25.x`, the `base` stage's `node:…-alpine3.25`, and
+# renovate.json's apk `branch=`. The two FROM tags move together in the :alpine
+# preset's one `alpine line` PR and are checked against each other here.
+# `branch=` is edited by hand on that same PR, along with the apk pins above,
+# and is not checked: when stale, Renovate looks the pins up on the old line.
+# (apk-arch-rerun.yml reads the line from this file's runtime FROM, so it needs
+# no edit.)
 RUN --mount=type=bind,from=base,source=/etc/alpine-release,target=/tmp/alpine-release.base \
     own="$(cut -d. -f1,2 /etc/alpine-release)" \
   && other="$(cut -d. -f1,2 /tmp/alpine-release.base)" \
   && if [ "$other" != "$own" ]; then \
-    echo "base stage is Alpine $other but runtime is Alpine $own: move all four places together (see the tripwire comment)." >&2; \
+    echo "base stage is Alpine $other but runtime is Alpine $own: move all three places together (see the tripwire comment)." >&2; \
     exit 1; \
   fi \
   && node --version
