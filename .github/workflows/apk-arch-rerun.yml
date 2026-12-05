@@ -10,10 +10,13 @@ name: apk arch-lag rerun
 # Not a PR check: it runs on a schedule and on dispatch only, so it is
 # deliberately absent from ci-pass and from the ruleset's required checks.
 #
-# `alpine-branch` is one of four places the Alpine release line is written (the
-# Dockerfile's runtime-stage line tripwire lists them all). Bump it together with `branch=`
-# in renovate.json's apk registryUrls. A stale value fails safe (pins look
-# missing, nothing is rerun) rather than wrong.
+# No Alpine line is written here: the reusable workflow reads it from the
+# Dockerfile at each PR head (the runtime `FROM alpine:X.Y.Z`), so an `alpine
+# line` PR is checked against its new line and nothing needs bumping when the
+# line moves. That needs the pinned workflow at owine/renovate-config#200 or
+# later; before it, `alpine-branch` was a required, hand-bumped input. Every
+# tick also reads the line from the default branch's Dockerfile and fails red
+# if it finds none, or two.
 
 on:
   schedule:
@@ -30,8 +33,7 @@ jobs:
     uses: owine/renovate-config/.github/workflows/apk-arch-rerun.yml@cd2f3e0e220ecc8fe59b6127669d2293ad9f5389 # main
     with:
       workflow: ci.yml # the workflow that builds the image on PRs
-      dockerfile: Dockerfile
-      alpine-branch: v3.25 # same as branch= in the apk registryUrls
+      dockerfile: Dockerfile # the Alpine line is read from it, per PR head
       # arches: x86_64 aarch64  (default; Alpine's names, not Docker's)
       # components: main community  (default)
       # dry-run: true           (log only; use it for the first dispatch)
