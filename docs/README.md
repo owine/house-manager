@@ -182,7 +182,7 @@ Validated at startup by `lib/env.ts` (Zod). The app fails fast on first `getEnv(
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | non-empty | Web Push private key (pair with public above) |
 | `WEB_PUSH_CONTACT_EMAIL` | `mailto:` prefix + valid email | e.g. `mailto:admin@example.com` |
 | `FORWARDEMAIL_API_KEY` | non-empty | Reminder email delivery |
-| `FORWARDEMAIL_FROM_ADDRESS` | non-empty | Sender address |
+| `FORWARDEMAIL_FROM_ADDRESS` | non-empty | Sender address. A bare `reminders@example.com` is sent as `"House Manager" <reminders@example.com>`; write `Name <addr>` to choose a different display name |
 
 ### Optional
 
