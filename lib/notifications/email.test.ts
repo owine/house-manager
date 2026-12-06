@@ -62,6 +62,11 @@ describe('sendEmail', () => {
     expect(await sentFrom()).toBe('"House Manager" <reminders@example.com>');
   });
 
+  it('treats a "<" inside a quoted local part as part of a bare address', async () => {
+    env.fromAddress = '"a<b"@example.com';
+    expect(await sentFrom()).toBe('"House Manager" <"a<b"@example.com>');
+  });
+
   it('sends a from-address that already carries a display name verbatim', async () => {
     env.fromAddress = 'Wine House <reminders@example.com>';
     expect(await sentFrom()).toBe('Wine House <reminders@example.com>');

@@ -13,10 +13,13 @@ const DEFAULT_SENDER_NAME = 'House Manager';
 // A bare `FORWARDEMAIL_FROM_ADDRESS` reaches inboxes as just the address, with
 // no sender name, so give it one. A value that already has one
 // (`Name <addr>`) is the operator's choice and goes out verbatim. ForwardEmail
-// passes `from` to Nodemailer, which parses either form.
+// passes `from` to Nodemailer, which parses either form. "Has a name" means
+// ends in `<addr>`, not merely contains `<`, which a quoted local part may.
+const ANGLE_ADDR_AT_END = /<[^<>]+>$/;
+
 function senderWithName(configured: string): string {
   const from = configured.trim();
-  return from.includes('<') ? from : `"${DEFAULT_SENDER_NAME}" <${from}>`;
+  return ANGLE_ADDR_AT_END.test(from) ? from : `"${DEFAULT_SENDER_NAME}" <${from}>`;
 }
 
 export async function sendEmail(to: string, payload: EmailPayload): Promise<SendEmailResult> {
