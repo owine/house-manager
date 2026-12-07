@@ -42,13 +42,6 @@ audit:
 # `--frozen-lockfile` install. Renovate's 3-day soak normally hides that; a
 # Dependency Dashboard force ("unpend") does not, because it takes the NEWEST
 # version, which can be minutes old.
-#
-# One-off exemption: knip@6.53.0 (dev-only, published 2026-12-06T16:01Z) was
-# swept into a forced bump (#796) and failed every CI job at install. REMOVE
-# this block once main is past knip 6.53.0, or after 2026-12-07T16:01Z, when
-# the version clears the 1-day default by itself.
-minimumReleaseAgeExclude:
-  - knip@6.53.0
 
 # Build-script allowlist. pnpm 11+ defaults strictDepBuilds: true so any
 # package not listed here errors at install time rather than silently
