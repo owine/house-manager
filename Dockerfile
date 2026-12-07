@@ -84,8 +84,8 @@ RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
 # Next deliberately excludes public/ and .next/static from standalone output —
 # server.js expects them to have been copied in. Without this the app boots and
 # serves 200s while every asset and stylesheet 404s.
-RUN cp -r public .next/standalone/ \
- && cp -r .next/static .next/standalone/.next/
+RUN cp -R public .next/standalone/ \
+ && cp -R .next/static .next/standalone/.next/
 
 RUN pnpm prune --prod
 
@@ -239,6 +239,10 @@ EXPOSE 3000
 # `starting` and never reports `unhealthy`. Whatever consumes this must treat
 # *anything but healthy* as down, or it will miss exactly the failure that
 # prompted this healthcheck in the first place.
+#
+# Shell form is required for `|| exit 1`. DL3025's signal-handling concern is
+# about CMD/ENTRYPOINT running as PID 1, which a HEALTHCHECK probe never is.
+# hadolint ignore=DL3025
 HEALTHCHECK --interval=30s --timeout=5s --start-period=120s --retries=3 \
   CMD curl -fsS http://localhost:3000/api/health || exit 1
 
