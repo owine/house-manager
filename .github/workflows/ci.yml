@@ -558,10 +558,23 @@ jobs:
   # jobs and enforce the configured thresholds (vitest.config.ts) once against
   # the COMBINED report. The individual jobs deliberately don't enforce — neither
   # alone would clear the floor, and double-enforcing would be wrong.
+  #
+  # The merged report is also uploaded to Codecov via OIDC (no CODECOV_TOKEN
+  # secret; Codecov takes tokenless uploads only from fork PRs, and the action
+  # falls back to that on forks itself). id-token: write is why this job has
+  # its own permissions block, which REPLACES the workflow default rather than
+  # adding to it. Note it runs dependency code (pnpm install, vitest) while
+  # holding id-token; that is acceptable only because nothing trusts an OIDC
+  # identity from this workflow except Codecov. If anything ever does (cosign,
+  # cloud role federation), move the upload into its own job that only
+  # downloads the report, as owine/trip-tracker#446 does.
   coverage:
     needs: [changes, unit, integration]
     if: needs.changes.outputs.tests == 'true'
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
@@ -578,6 +591,28 @@ jobs:
       # combined report. `--coverage` here makes vitest enforce the floor;
       # the run fails if combined coverage is below it.
       - run: pnpm exec vitest --merge-reports=.vitest-reports --coverage --reporter=default
+      # Fail loudly here rather than in the upload: on PRs the upload is
+      # fail_ci_if_error: false, where a missing file is only a warning.
+      # !cancelled(), not the default success(): a merged report below the
+      # floor fails the step above but has still written lcov.info, and a
+      # regression is exactly the report Codecov should see. The job stays red
+      # from the threshold failure either way.
+      - name: Check the lcov report exists
+        id: lcov
+        if: ${{ !cancelled() }}
+        run: |
+          test -s coverage/lcov.info
+          ls -l coverage/lcov.info
+      # Red on main, never on a PR: a Codecov outage must not block a merge,
+      # but a broken upload on main has to show (trip-tracker's failed
+      # silently for 8 months behind fail_ci_if_error: false).
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: ${{ !cancelled() && steps.lcov.outcome == 'success' }}
+        with:
+          use_oidc: true
+          files: ./coverage/lcov.info
+          disable_search: true
+          fail_ci_if_error: ${{ github.event_name == 'push' }}
 
   # Runs IN PARALLEL with the test jobs, not after them. It used to `need`
   # every one of them, which serialized a ~3 min build behind the ~6 min

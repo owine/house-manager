@@ -42,7 +42,8 @@ export default defineConfig(({ mode }) => ({
     hookTimeout: 120_000,
     coverage: {
       provider: 'v8',
-      reporter: ['text', 'json', 'html'],
+      // lcov feeds the Codecov upload in CI's `coverage` job (coverage/lcov.info).
+      reporter: ['text', 'json', 'html', 'lcov'],
       include: ['lib/**', 'worker/**', 'components/**'],
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.d.ts', '**/*.config.*', '**/*.md'],
       thresholds: {
