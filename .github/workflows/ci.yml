@@ -596,7 +596,13 @@ jobs:
       - run: pnpm exec vitest --merge-reports=.vitest-reports --coverage --reporter=default
       # Fail loudly here rather than in the upload: on PRs the upload is
       # fail_ci_if_error: false, where a missing file is only a warning.
+      # !cancelled(), not the default success(): a merged report below the
+      # floor fails the step above but has still written lcov.info, and a
+      # regression is exactly the report Codecov should see. The job stays red
+      # from the threshold failure either way.
       - name: Check the lcov report exists
+        id: lcov
+        if: ${{ !cancelled() }}
         run: |
           test -s coverage/lcov.info
           ls -l coverage/lcov.info
@@ -604,6 +610,7 @@ jobs:
       # but a broken upload on main has to show (trip-tracker's failed
       # silently for 8 months behind fail_ci_if_error: false).
       - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        if: ${{ !cancelled() && steps.lcov.outcome == 'success' }}
         with:
           use_oidc: true
           files: ./coverage/lcov.info
