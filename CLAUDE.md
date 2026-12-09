@@ -50,7 +50,9 @@ pnpm exec vitest run tests/integration/notify-job.test.ts   # one integration fi
 ```
 
 **CI vs local.** CI runs a lean gate: lint, typecheck, migrate-check, unit, integration,
-and only `@critical` e2e, plus the GitGuardian App's PR check (not a CI job). The **full** e2e suite and the coverage floor are
+and only `@critical` e2e. Secret scanning is the GitGuardian App's required PR check,
+not a CI job: it scans PR heads only, so main pushes get no scan of their own (every
+main commit arrives through a scanned PR). The **full** e2e suite and the coverage floor are
 your responsibility via `pnpm test:local`. Coverage is enforced once, in a dedicated
 `coverage` job that merges the unit + integration blobs — neither subset clears the floor
 alone, so never "fix" a red coverage job by lowering a threshold in `vitest.config.ts`.
