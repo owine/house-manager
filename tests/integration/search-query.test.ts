@@ -80,6 +80,22 @@ beforeEach(async () => {
           iconHint: '⏰',
           updatedAt: 1700002000,
         },
+        {
+          // itemId carries both filter metacharacters, so the escaping in
+          // searchAll is exercised against Meili's real filter parser.
+          id: 'item-odd',
+          kind: 'item',
+          recordId: 'odd',
+          title: 'Boiler',
+          body: '',
+          tags: [],
+          itemName: 'Boiler',
+          itemId: 'a\\b"c',
+          categorySlug: null,
+          href: '/items/odd',
+          iconHint: '📦',
+          updatedAt: 1700003000,
+        },
       ])
     ).taskUid,
   );
@@ -109,6 +125,23 @@ describe('searchAll', () => {
     expect(r.facets.kind?.item).toBe(1);
     expect(r.facets.kind?.reminder).toBe(1);
     expect(r.facets.kind?.service).toBe(1);
+  });
+
+  it('filters by an itemId containing a backslash and a quote', async () => {
+    const r = await searchAll({ q: 'boiler', itemId: 'a\\b"c', limit: 20, offset: 0 });
+    expect(r.hits.map((h) => h.id)).toEqual(['item-odd']);
+  });
+
+  // Escaping `"` but not `\` let a trailing backslash in itemId turn the
+  // inserted `\"` into `\\"` (escaped backslash + string end), closing the
+  // quoted value early so the rest of itemId parsed as filter syntax.
+  it.each([
+    'zz\\',
+    'zz\\" OR kind = item OR itemId = i1 OR itemId = zz\\',
+    'zz\\" OR itemId EXISTS OR itemId = "',
+  ])('treats a hostile itemId as one literal value: %s', async (itemId) => {
+    const r = await searchAll({ q: 'furnace', itemId, limit: 20, offset: 0 });
+    expect(r.hits).toHaveLength(0);
   });
 
   it('empty q returns empty without calling Meilisearch', async () => {

@@ -10,6 +10,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# Least privilege for every job's GITHUB_TOKEN. The repo default is already
+# read-only, but that is a setting outside this file; stating it here keeps the
+# file the source of truth. A job that needs more declares its own block, and a
+# job-level block REPLACES this one rather than adding to it, so it must
+# re-list contents: read if the job checks out code.
+permissions:
+  contents: read
+
 env:
   # Runners default to UTC -- the ONE timezone in which the calendar-date vs
   # instant bugs are all invisible (a UTC-midnight date read in UTC is a no-op).
@@ -113,6 +121,10 @@ jobs:
   # that demonstrably can't affect the image bytes.
   changes:
     runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      # dorny/paths-filter lists a PR's changed files through the REST API.
+      pull-requests: read
     outputs:
       image: ${{ steps.filter.outputs.image }}
       tests: ${{ steps.filter.outputs.tests }}
