@@ -22,7 +22,8 @@ pre-commit:
       # GitGuardian secret scan on staged content. ggshield finds its token in
       # GITGUARDIAN_API_KEY or the keychain (`ggshield auth login`), so don't gate
       # on the env var. Skipped only when ggshield isn't installed, so contributors
-      # without it aren't blocked. CI runs the full scan via GitGuardian/ggshield-action.
+      # without it aren't blocked. On PRs the GitGuardian App posts the
+      # required `GitGuardian Security Checks` status; CI runs no scan of its own.
       run: |
         if command -v ggshield >/dev/null 2>&1; then
           ggshield secret scan pre-commit

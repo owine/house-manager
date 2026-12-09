@@ -49,8 +49,8 @@ directly for a single file:
 pnpm exec vitest run tests/integration/notify-job.test.ts   # one integration file
 ```
 
-**CI vs local.** CI runs a lean gate: lint, typecheck, migrate-check, ggshield, unit,
-integration, and only `@critical` e2e. The **full** e2e suite and the coverage floor are
+**CI vs local.** CI runs a lean gate: lint, typecheck, migrate-check, unit, integration,
+and only `@critical` e2e, plus the GitGuardian App's PR check (not a CI job). The **full** e2e suite and the coverage floor are
 your responsibility via `pnpm test:local`. Coverage is enforced once, in a dedicated
 `coverage` job that merges the unit + integration blobs — neither subset clears the floor
 alone, so never "fix" a red coverage job by lowering a threshold in `vitest.config.ts`.
