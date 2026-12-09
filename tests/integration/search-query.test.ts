@@ -96,6 +96,22 @@ beforeEach(async () => {
           iconHint: '📦',
           updatedAt: 1700003000,
         },
+        {
+          // Same title, different itemId: proves the escaped filter is
+          // applied, not merely that `boiler` has one match.
+          id: 'item-decoy',
+          kind: 'item',
+          recordId: 'decoy',
+          title: 'Boiler',
+          body: '',
+          tags: [],
+          itemName: 'Boiler',
+          itemId: 'a\\b',
+          categorySlug: null,
+          href: '/items/decoy',
+          iconHint: '📦',
+          updatedAt: 1700004000,
+        },
       ])
     ).taskUid,
   );
