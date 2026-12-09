@@ -12,6 +12,16 @@ export type SearchResult = {
   facets: { kind?: Record<string, number> };
 };
 
+/**
+ * Quote a value for a Meilisearch filter expression. Backslash must be escaped
+ * before the quote: escaping only `"` lets a trailing `\` in the input turn the
+ * inserted `\"` into `\\"`, which ends the string early and hands the rest of
+ * the value to the filter parser as syntax.
+ */
+function quoteFilterValue(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
 export async function searchAll(query: SearchQuery): Promise<SearchResult> {
   const q = query.q.trim();
   if (q === '') {
@@ -20,7 +30,7 @@ export async function searchAll(query: SearchQuery): Promise<SearchResult> {
 
   const allFilters: string[] = [];
   if (query.kind) allFilters.push(`kind = ${query.kind}`);
-  if (query.itemId) allFilters.push(`itemId = "${query.itemId.replace(/"/g, '\\"')}"`);
+  if (query.itemId) allFilters.push(`itemId = ${quoteFilterValue(query.itemId)}`);
 
   const idx = searchIndex();
 
