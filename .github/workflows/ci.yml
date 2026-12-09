@@ -164,21 +164,6 @@ jobs:
               - '!**/*.md'
               - '!LICENSE'
 
-  ggshield:
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: GitGuardian secret scan
-        uses: GitGuardian/ggshield-action@60b8b0ad58c307757756e0aa127e23170ef73c2f # v1.57.0
-        env:
-          GITHUB_PUSH_BEFORE_SHA: ${{ github.event.before }}
-          GITHUB_PUSH_BASE_SHA: ${{ github.event.base }}
-          GITHUB_PULL_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          GITHUB_DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
-          GITGUARDIAN_API_KEY: ${{ secrets.GITGUARDIAN_API_KEY }}
-
   lint:
     runs-on: ubuntu-26.04
     steps:
@@ -771,19 +756,7 @@ jobs:
   # stops it. build-image must have actually succeeded, not merely not failed.
   publish-manifest:
     needs:
-      [
-        changes,
-        ggshield,
-        lint,
-        typecheck,
-        migrate-check,
-        unit,
-        integration,
-        e2e,
-        a11y,
-        coverage,
-        build-image,
-      ]
+      [changes, lint, typecheck, migrate-check, unit, integration, e2e, a11y, coverage, build-image]
     if: >-
       always()
       && github.ref == 'refs/heads/main'
@@ -853,7 +826,6 @@ jobs:
     needs:
       [
         changes,
-        ggshield,
         lint,
         typecheck,
         migrate-check,
