@@ -17,7 +17,7 @@ FROM node:26.15.0-alpine3.25@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8
 # Must match package.json "packageManager" exactly. On a mismatch pnpm does not
 # fail — it silently switches to the packageManager version, downloading it
 # mid-build, so this ARG would name a pnpm that never actually runs.
-ARG PNPM_VERSION=12.28.0
+ARG PNPM_VERSION=12.29.0
 RUN npm install --global pnpm@$PNPM_VERSION
 WORKDIR /app
 # Set here, not just in the runtime stage: `next build` runs in the build stage
