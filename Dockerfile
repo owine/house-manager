@@ -137,7 +137,7 @@ FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e2
 # never loaded. If HEIC input ever breaks, the fix is on the sharp side (check
 # `sharp.format.heif.input.fileSuffix`) — re-adding these will not help.
 RUN apk add --no-cache \
-  curl=8.23.0-r0 \
+  curl=8.24.0-r0 \
   libatomic=15.2.0-r9 \
   libgcc=15.2.0-r9 \
   libstdc++=15.2.0-r9 \
