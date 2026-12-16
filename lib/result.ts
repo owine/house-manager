@@ -1,3 +1,2 @@
 export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | { ok: false; fieldErrors?: Record<string, string[]>; formError?: string };
+  { ok: true; data: T } | { ok: false; fieldErrors?: Record<string, string[]>; formError?: string };

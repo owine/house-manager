@@ -2,13 +2,7 @@ import Link from 'next/link';
 import { cn } from '@/lib/utils';
 
 export type TabSlug =
-  | 'overview'
-  | 'parts'
-  | 'warranties'
-  | 'service'
-  | 'notes'
-  | 'files'
-  | 'reminders';
+  'overview' | 'parts' | 'warranties' | 'service' | 'notes' | 'files' | 'reminders';
 
 const TABS: { slug: TabSlug; label: string }[] = [
   { slug: 'overview', label: 'overview' },
