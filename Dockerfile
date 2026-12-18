@@ -107,7 +107,7 @@ RUN node scripts/prune-worker-tree.mjs
 # image's 31 trivy findings (6 of its 7 HIGH+CRITICAL). The image runs as root,
 # as it did before. Alpine's own `nodejs-current` and the unofficial-builds musl
 # tarball were evaluated and rejected; reasoning in the PR that introduced this.
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS runtime
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS runtime
 # apk pins: Alpine 3.25, extracted natively by Renovate's dockerfile manager
 # (datasource `apk`) and looked up against the Alpine package index. The
 # release line lives in renovate.json's `registryUrls` (`branch=v3.25`) and
