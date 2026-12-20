@@ -124,8 +124,9 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # busybox, busybox-binsh and ssl_client are TEMPORARY pull-forward pins for
 # CVE-2026-124747 (HIGH): alpine:3.25.1 ships them at 1.38.0-r9, fixed in r12.
 # All three are pinned because the other two require busybox's exact version.
-# Remove them once the base `alpine:` image ships busybox >= 1.38.0-r12. Removal
-# is manual: nothing here checks whether the base image already satisfies them.
+# Remove them once the base `alpine:` image ships busybox >= 1.38.0-r12: the
+# apk-pin-satisfied issue flags when the base ships >= r12 (CI's pin check in
+# build-image, kept in step by the apk-pin-issue job on main).
 #
 # libstdc++ and libgcc are node's shared libraries, and libatomic is too on
 # x86_64 (aarch64 does not link it; it is installed on both to keep one list).

@@ -661,8 +661,89 @@ jobs:
           - platform: linux/arm64
             runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
+    outputs:
+      # Identical on both legs (same Dockerfile, same base, same Alpine
+      # repository, and the check doesn't depend on the arch), so whichever
+      # leg's value wins is fine for apk-pin-issue.
+      pin-findings: ${{ steps.pincheck.outputs.findings }}
+      pin-check-ok: ${{ steps.pincheck.outputs.ok }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runtime base image (the last FROM) and the `name=version` pins of
+      # its `apk add`, for the pin check below. Read from the Dockerfile, so
+      # Renovate bumps carry through. No cache key: unlike labelprint, this
+      # image has no apk layer cache (see the NO `cache-from` note below). The
+      # pin awk stops at the RUN's last line (the first not ending in `\`),
+      # not only at `&&`: the runtime `apk add` has no `&&`, and the RUN and
+      # LABELs after it carry `name=value` words of their own.
+      - name: Read the runtime base image and apk pins
+        id: apk
+        run: |
+          base=$(awk '/^FROM /{img=$2} END{print img}' Dockerfile)
+          pkgs=$(awk '/^FROM /{n=0; on=0}
+                      /apk add/{on=1}
+                      on{for(i=1;i<=NF;i++){if($i=="&&"){on=0;break} if($i~/^[a-z0-9][a-z0-9._+-]*=/)p[++n]=$i}
+                         if($NF!="\\")on=0}
+                      END{for(i=1;i<=n;i++)print p[i]}' Dockerfile)
+          if [ -z "$base" ] || [ -z "$pkgs" ]; then
+            echo "::error::Could not read the runtime base image or apk pins from Dockerfile"
+            exit 1
+          fi
+          pins=$(printf '%s\n' "$pkgs" | tr '\n' ' ')
+          echo "base: $base"
+          echo "pins: $pins"
+          {
+            echo "base=$base"
+            echo "pins=$pins"
+          } >> "$GITHUB_OUTPUT"
+      # A pin on a package the base image already has, directly or through its
+      # apk origin (e.g. openssl → libcrypto3/libssl3), is only needed until
+      # the base catches up: a fix the Alpine repository has before any base
+      # image of that release line does. This says when it has: every installed base
+      # package from the pin's origin, apk's own version order vs the pin. A
+      # warning, not a failure. `apk update` because `apk list <name>` for a
+      # package the base doesn't have reads the repository index. The findings
+      # also go out as outputs (ok says the check really ran: a failed apk
+      # update or docker run isn't "no findings") for apk-pin-issue on main.
+      - name: Flag apk pins the base image already satisfies
+        id: pincheck
+        env:
+          BASE: ${{ steps.apk.outputs.base }}
+          PINS: ${{ steps.apk.outputs.pins }}
+        run: |
+          out=$(docker run --rm -e PINS="$PINS" "$BASE" sh -c '
+            if ! apk update -q >/dev/null 2>&1; then
+              echo PINCHECK-UNAVAILABLE
+              exit 0
+            fi
+            for p in $PINS; do
+              n=${p%%=*}; want=${p#*=}
+              origin=$(apk list "$n" 2>/dev/null | sed -n "s/^$n-[^ ]* [^ ]* {\([^}]*\)}.*/\1/p" | head -n1)
+              [ -n "$origin" ] || continue
+              apk list -I 2>/dev/null | sed -n "s/^\([^ ]*\) [^ ]* {$origin}.*/\1/p" | while read -r pkgver; do
+                have=$(printf %s "$pkgver" | sed -E "s/^.*-([^-]+-r[0-9]+)$/\1/")
+                if [ "$(apk version -t "$have" "$want")" != "<" ]; then
+                  msg="base image already ships $pkgver (origin $origin; pinned $n=$want)"
+                  echo "::warning file=Dockerfile::$msg: drop the pin"
+                else
+                  echo "$n: base has $pkgver, pin $want still needed"
+                fi
+              done
+            done') || out=PINCHECK-UNAVAILABLE
+          printf '%s\n' "$out"
+          if grep -qx PINCHECK-UNAVAILABLE <<<"$out"; then
+            echo "::warning file=Dockerfile::apk pin check skipped: apk update or docker run failed"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          findings=$(printf '%s\n' "$out" | sed -n 's/^::warning file=Dockerfile:://p')
+          eof=$(openssl rand -hex 16)
+          {
+            echo "ok=true"
+            echo "findings<<$eof"
+            if [ -n "$findings" ]; then printf '%s\n' "$findings"; fi
+            echo "$eof"
+          } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       # Main only, like the push/export steps below. login-action writes the
       # token into ~/.docker/config.json for the REST of the job, and the job
@@ -775,6 +856,31 @@ jobs:
           path: /tmp/digests/*
           if-no-files-found: error
           retention-days: 1
+
+  # The pin check's warnings land in Renovate base-bump PRs that automerge, where
+  # nobody reads them. On main, this keeps one apk-pin-satisfied issue open
+  # while any pin is satisfied by the base and closes it once none are. It's the
+  # only job that can write issues, and it never runs for a PR. Deliberately not
+  # in ci-pass: it reports, it doesn't gate.
+  apk-pin-issue:
+    name: apk pin issue
+    needs: build-image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # checkout; a job's permissions replace the workflow's
+      issues: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Keep the apk-pin-satisfied issue in step
+        env:
+          FINDINGS: ${{ needs.build-image.outputs.pin-findings }}
+          OK: ${{ needs.build-image.outputs.pin-check-ok }}
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/apk-pin-issue.sh
 
   # Tags every main commit `main` + `sha-<full>`. It never moves `latest` or
   # any semver tag: publishing a GitHub Release runs release.yml, which looks
