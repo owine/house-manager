@@ -121,6 +121,12 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # against PG_IMAGE, so a mismatch or a missing library fails the image smoke
 # test.
 #
+# busybox, busybox-binsh and ssl_client are TEMPORARY pull-forward pins for
+# CVE-2026-124747 (HIGH): alpine:3.25.1 ships them at 1.38.0-r9, fixed in r12.
+# All three are pinned because the other two require busybox's exact version.
+# Remove them once the base `alpine:` image ships busybox >= 1.38.0-r12. Removal
+# is manual: nothing here checks whether the base image already satisfies them.
+#
 # libstdc++ and libgcc are node's shared libraries, and libatomic is too on
 # x86_64 (aarch64 does not link it; it is installed on both to keep one list).
 # node:alpine installed these implicitly; plain Alpine does not. libstdc++ would
@@ -137,11 +143,14 @@ FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c
 # never loaded. If HEIC input ever breaks, the fix is on the sharp side (check
 # `sharp.format.heif.input.fileSuffix`) — re-adding these will not help.
 RUN apk add --no-cache \
+  busybox=1.38.0-r13 \
+  busybox-binsh=1.38.0-r13 \
   curl=8.24.0-r0 \
   libatomic=15.2.0-r9 \
   libgcc=15.2.0-r9 \
   libstdc++=15.2.0-r9 \
-  postgresql19-client=19.0-r1
+  postgresql19-client=19.0-r1 \
+  ssl_client=1.38.0-r13
 COPY --from=base /usr/local/bin/node /usr/local/bin/node
 # Line tripwire: node is a binary built on the `base` image's Alpine, so it must
 # share this stage's release line. Compares major.minor of /etc/alpine-release
