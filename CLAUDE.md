@@ -205,6 +205,15 @@ image tags against each other). Both roles invoke tooling by explicit path
 (`node_modules/.bin/tsx`, `node_modules/.bin/prisma`); web runs
 `node web/server.js`, not `next start`.
 
+A package that's already in the base image, directly or through its apk origin
+(e.g. busybox → busybox-binsh/ssl_client), is pinned only to pull a repository
+fix in before a new base image of that release line ships it. CI's "Flag apk
+pins the base image already satisfies" step (in `build-image`) warns once the
+base has caught up; then drop the pin (and its Dockerfile comment) in the PR
+that bumps the base. On `main`, the `apk-pin-issue` job keeps an issue labelled
+`apk-pin-satisfied` open while any pin is satisfied, and closes it once none
+are.
+
 **Both roles serve `/api/health` on port 3000.** The worker runs a small
 `node:http` server (`worker/health-server.ts`) at the same path as web, started
 *before* pg-boss so a worker wedged connecting to Postgres reports unhealthy
