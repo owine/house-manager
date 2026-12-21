@@ -29,10 +29,12 @@ export default defineConfig(({ mode }) => ({
       'lib/**/*.test.tsx',
       'worker/**/*.test.ts',
       'components/**/*.test.tsx',
-      // Colocated tests for route-group components (tabs, cards). `app/**` is
-      // deliberately absent from `coverage.include` below, so adding tests here
-      // exercises app code without pulling 42 untested page.tsx files into the
-      // coverage denominator and sinking the floor.
+      // Colocated tests for route-group components (tabs, cards). The rest of
+      // `app/**` is deliberately absent from `coverage.include` below, so adding
+      // tests here exercises app code without pulling 42 untested page.tsx files
+      // into the coverage denominator and sinking the floor. Only `app/api/**`
+      // is included: route handlers are auth and mutation boundaries, and the
+      // integration suite drives them directly.
       'app/**/*.test.tsx',
     ],
     // Integration suites need long timeouts for Testcontainers cold start.
@@ -44,13 +46,15 @@ export default defineConfig(({ mode }) => ({
       provider: 'v8',
       // lcov feeds the Codecov upload in CI's `coverage` job (coverage/lcov.info).
       reporter: ['text', 'json', 'html', 'lcov'],
-      include: ['lib/**', 'worker/**', 'components/**'],
+      include: ['lib/**', 'worker/**', 'components/**', 'app/api/**'],
       exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.d.ts', '**/*.config.*', '**/*.md'],
+      // Measured minus 2, rounded down (71.68 / 62.65 / 64.8 / 73.26 when last
+      // raised). The floor only ratchets up: never lower it to pass CI.
       thresholds: {
-        statements: 46,
-        branches: 39,
-        functions: 39,
-        lines: 47,
+        statements: 69,
+        branches: 60,
+        functions: 62,
+        lines: 71,
       },
     },
   },
