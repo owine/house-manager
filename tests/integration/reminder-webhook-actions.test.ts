@@ -115,6 +115,22 @@ describe('revokeReminderWebhook', () => {
     });
     expect(await ctx.prisma.reminderWebhook.count()).toBe(1);
   });
+
+  it('refuses when signed out, leaving the webhook in place', async () => {
+    await actions.createReminderWebhook({ reminderId });
+    currentUserId = null;
+    expect(await actions.revokeReminderWebhook({ reminderId })).toEqual({
+      ok: false,
+      formError: 'Unauthorized',
+    });
+    expect(await ctx.prisma.reminderWebhook.count()).toBe(1);
+  });
+
+  it('returns field errors for bad input', async () => {
+    const res = await actions.revokeReminderWebhook({});
+    expect(res.ok).toBe(false);
+    expect(!res.ok && res.fieldErrors?.reminderId).toBeTruthy();
+  });
 });
 
 describe('getReminderWebhook', () => {
