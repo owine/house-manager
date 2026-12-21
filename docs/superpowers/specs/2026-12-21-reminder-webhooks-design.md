@@ -94,6 +94,18 @@ computation and post-commit side effects; only the per-target loop moves. Its
 observable behavior must not change. `TransactionClient` comes from
 `lib/db.ts` (`Prisma.TransactionClient` does not typecheck here).
 
+`revalidateReminderPaths` (currently a private sync function in
+`lib/reminders/actions.ts`) moves into `complete.ts` too, exported from there.
+It cannot simply be exported from `actions.ts`: that module is `'use server'`,
+which only allows async exports, and an async export would turn it into a
+publicly callable action that revalidates arbitrary paths. While moving it, add
+`revalidatePath('/chores')`. Chores share `/reminders/[id]` but have their own
+list page, which no reminder completion revalidates today.
+
+**`complete.ts` must NOT carry `'use server'`.** It is a plain server-side
+module imported by the action and the route; with the directive, every export
+(`completeTargets` included) would become a client-callable server action.
+
 ## Endpoint: `app/api/reminders/hooks/[token]/route.ts`
 
 Public route (no session), gated by the token.
@@ -110,18 +122,28 @@ Public route (no session), gated by the token.
 5. Compute `tz = getHouseTimezone()`, `today = startOfDayUtc(now, tz)`,
    `nextDueOn = computeNextDueOn(recurrence, today)`.
 6. Skip targets where `lastCompletedOn` is set and
-   `startOfDayUtc(lastCompletedOn, tz)` equals `today` (`lastCompletedOn` is an
-   instant, so it goes through the tz; never compare `nextDueOn`). If every
-   target is skipped → **200** `{ ok: true, alreadyCompleted: true, nextDueOn }`
-   and nothing is written (not even `lastUsedAt`).
+   `startOfDayUtc(lastCompletedOn, tz).getTime() === today.getTime()`
+   (`lastCompletedOn` is an instant, so it goes through the tz; never compare
+   `nextDueOn`; compare with `getTime()`, since these are two Date objects). This lives in
+   a small pure exported function so it can be unit-tested. If every target is
+   skipped → **200** `{ ok: true, alreadyCompleted: true, nextDueOn }`, where
+   `nextDueOn` is the **stored** earliest target `nextDueOn` (what is actually
+   scheduled), and nothing is written (not even `lastUsedAt`).
 7. Otherwise, in one transaction: `completeTargets(...)` for the remaining
-   targets with `userId = createdById` and notes
-   `Completed via webhook` or `Completed via webhook — <notes>`, then
-   `reminderWebhook.update({ lastUsedAt: now })`.
-   → **200** `{ ok: true, completed: <n>, nextDueOn }`.
+   targets with `userId = createdById` and notes `Completed via webhook`, or
+   `Completed via webhook — <notes>` when `notes.trim()` is non-empty (empty or
+   whitespace-only notes add nothing, because the HA template always sends the key),
+   then `reminderWebhook.update({ lastUsedAt: now })`.
+   → **200** `{ ok: true, completed: <n>, nextDueOn }` (the freshly computed
+   value just written).
 8. Post-commit: `enqueueSearchIndex('reminder', id, 'upsert')` (non-fatal, as
-   everywhere) and `revalidatePath` for the same paths `revalidateReminderPaths`
-   covers. Extract or export that helper so both callers share it.
+   everywhere) and `revalidateReminderPaths(...)` from `complete.ts`.
+
+**Concurrency (accepted):** two truly simultaneous hits can both pass the
+same-day check and double-complete. HA's `rest_command` does not retry and the
+trigger is a single automation, so this is accepted rather than guarded. If it
+ever matters, the auto-complete tick's CAS pattern (`updateMany` where
+`lastCompletedOn` is unchanged) is the fix.
 
 `nextDueOn` in responses is serialized as `YYYY-MM-DD` (it is a calendar date).
 
@@ -153,7 +175,8 @@ page):
 - **On:** "Enabled by <name> · created <date> · last used <instant or never>",
   Regenerate (confirm) and Revoke (confirm) buttons.
 - **Just generated** (client state only, lost on navigation): the full URL
-  built from `APP_URL`, a copy button, a "shown once" warning, and a
+  built from `appUrl={env.APP_URL ?? ''}` (optional env; falls back to a
+  relative URL, as `CalendarPanel` on `settings/page.tsx` does), a copy button, a "shown once" warning, and a
   ready-to-paste Home Assistant snippet:
 
   ```yaml
@@ -163,8 +186,11 @@ page):
       url: !secret hm_water_main_webhook
       method: POST
       content_type: application/json
-      payload: '{"notes": "{{ notes }}"}'   # optional; omit payload entirely for none
+      payload: '{"notes": {{ (notes | default("")) | to_json }}}'
   ```
+
+  `to_json` matters: a bare `"{{ notes }}"` produces invalid JSON (→ 400) as
+  soon as a note contains a `"`.
 
   Called from an automation as `action: rest_command.complete_water_main_valve`
   with `data: { notes: "Closed in 11s" }`.
@@ -191,11 +217,14 @@ Unit:
   instant-through-tz direction.
 - Log-scrub and Sentry-scrub patterns for `/api/reminders/hooks/<token>`.
 
-Integration (Testcontainers, real Postgres):
+Integration (Testcontainers, real Postgres). Import the route handler directly
+and mock `getEnv`, following `tests/integration/ical-feed.test.ts`:
 
 - Happy path: completion rows attributed to the creator, notes set,
   `nextDueOn` advanced, `lastUsedAt` set.
-- Notes appended to the fixed prefix.
+- Notes appended to the fixed prefix; `{"notes": ""}` / whitespace yields the
+  bare prefix.
+- A chore completion revalidates `/chores`.
 - Unknown token → 404; creator removed from `notifyUserIds` → 404.
 - Inactive reminder → 409; no targets (chore) → 409.
 - Second call same house day → `alreadyCompleted`, no new rows.
