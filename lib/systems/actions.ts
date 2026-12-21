@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma, type TransactionClient } from '@/lib/db';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
+import { emptyToNull } from '@/lib/forms/empty-to-null';
 import { enqueueSystemRenameCascade } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -52,7 +53,7 @@ export async function updateSystem(input: unknown): Promise<ActionResult<{ id: s
   }
 
   const { id, ...rest } = parsed.data;
-  await prisma.system.update({ where: { id }, data: emptyToUndefined(rest) });
+  await prisma.system.update({ where: { id }, data: emptyToNull(rest) });
   await enqueueSystemRenameCascade(id);
   revalidateSystemPaths(id);
   return { ok: true, data: { id } };

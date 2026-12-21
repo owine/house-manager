@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { isFkViolation } from '@/lib/db-errors';
+import { emptyToNull } from '@/lib/forms/empty-to-null';
 import { enqueueVendorRenameCascade } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -59,7 +60,7 @@ export async function updateVendor(input: unknown): Promise<ActionResult<{ id: s
   }
 
   const { id, ...rest } = parsed.data;
-  await prisma.vendor.update({ where: { id }, data: emptyToUndefined(rest) });
+  await prisma.vendor.update({ where: { id }, data: emptyToNull(rest) });
   await enqueueSearchIndex('vendor', id, 'upsert');
   await enqueueVendorRenameCascade(id);
 
