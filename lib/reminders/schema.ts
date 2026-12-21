@@ -230,3 +230,15 @@ export const completeReminderSchema = z.object({
     })
     .optional(),
 });
+
+/**
+ * Body of POST /api/reminders/hooks/[token]. Optional notes only. Strict, so
+ * an unknown key (e.g. a caller expecting failure reporting, which is out of
+ * scope) is a 400 instead of being silently ignored.
+ */
+export const reminderWebhookBodySchema = z
+  .object({ notes: z.string().max(2000).optional() })
+  .strict();
+
+/** Input to createReminderWebhook / revokeReminderWebhook. */
+export const reminderWebhookActionSchema = z.object({ reminderId: z.string().min(1) });
