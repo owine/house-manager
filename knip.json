@@ -12,7 +12,7 @@
     "scripts/**/*.{js,mjs,ts}",
     "tests/setup/**/*.ts"
   ],
-  "ignore": ["prisma/schema.prisma", "public/sw.js"],
+  "ignore": ["prisma/schema.prisma", "public/sw.js", "tests/e2e/visual-screenshot.css"],
   "ignoreDependencies": ["pino-pretty"],
   "ignoreBinaries": ["pg_restore"],
   "rules": {
