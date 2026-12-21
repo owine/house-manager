@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
+import { emptyToNull } from '@/lib/forms/empty-to-null';
 import { detachEmailOwnedAttachments } from '@/lib/incoming-email/create-service-record';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -134,7 +135,7 @@ export async function updateServiceRecord(input: unknown): Promise<ActionResult<
   }
 
   const { id, targets, ...rest } = parsed.data;
-  const data = emptyToUndefined(rest as Record<string, unknown>) as typeof rest;
+  const data = emptyToNull(rest as Record<string, unknown>) as typeof rest;
 
   if (targets !== undefined) {
     const targetErr = await validateTargets(targets);
