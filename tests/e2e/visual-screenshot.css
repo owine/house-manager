@@ -1,0 +1,13 @@
+/*
+ * Applied only while toHaveScreenshot captures (its `stylePath` option), so
+ * the layout heuristics still run against the page as rendered.
+ *
+ * The harness drives `next dev`, whose dev-tools badge (a <nextjs-portal>
+ * host element) sits over the sidebar's theme toggle. It is dev-only chrome,
+ * never part of the app, and it changes look with each Next release: let it
+ * into a baseline and every Next bump spends the 1% diff budget on it.
+ */
+nextjs-portal {
+  /* biome-ignore lint/complexity/noImportantStyles: Next writes inline styles on this host element; only !important outranks them. */
+  display: none !important;
+}

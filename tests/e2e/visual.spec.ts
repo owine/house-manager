@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
   EMPTY_ROUTES,
@@ -14,6 +15,9 @@ import { assertNoLayoutNits, formatOffenders } from './layout-heuristics';
 // macOS-native Playwright run skips this spec entirely — a baseline taken on
 // darwin would diff against the linux baseline forever.
 test.skip(!process.env.PLAYWRIGHT_BASE_URL, 'Run via pnpm test:visual:local (dockerized).');
+
+// Hides `next dev`'s dev-tools badge while capturing; see the file's comment.
+const SCREENSHOT_CSS = path.join(import.meta.dirname, 'visual-screenshot.css');
 
 /**
  * Selectors masked out of the visual snapshot per route. Anything that
@@ -67,6 +71,7 @@ test.describe('visual regression + layout heuristics', () => {
         await expect(page).toHaveScreenshot(`${route.name}-${vp.name}.png`, {
           maxDiffPixelRatio: 0.01,
           mask: masksForRoute(route.name).map((sel) => page.locator(sel)),
+          stylePath: SCREENSHOT_CSS,
         });
       }
     }
@@ -112,6 +117,7 @@ test.describe('visual regression + layout heuristics', () => {
         await expect(page).toHaveScreenshot(`${route.name}-${vp.name}.png`, {
           maxDiffPixelRatio: 0.01,
           mask: masksForRoute(route.name).map((sel) => page.locator(sel)),
+          stylePath: SCREENSHOT_CSS,
         });
       }
     }

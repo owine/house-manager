@@ -104,8 +104,12 @@ function FacetPill({
   children: React.ReactNode;
 }) {
   return (
+    // data-slot opts out of globals.css's unlayered `a:not([data-slot])` link
+    // color, which otherwise beats the badge's layered text utilities: the
+    // active pill rendered accent-blue text on a primary-blue fill, unreadable.
     <Link
       href={href}
+      data-slot="badge"
       className={cn(
         badgeVariants({ variant: active ? 'default' : 'outline' }),
         'cursor-pointer hover:opacity-80',
