@@ -20,7 +20,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # match /(^|/)Dockerfile[^/]*$/, which does not match visual.Dockerfile, so a
 # pin here would be invisible to Renovate and drift silently (the #171 -> #323
 # failure). Reading packageManager also keeps the exact-match rule: on a
-# mismatch pnpm would self-switch versions mid-install.
+# mismatch pnpm would self-switch versions mid-install. It IS an exact pin
+# (pnpm@x.y.z); hadolint just can't evaluate the $(...) to see that.
+# hadolint ignore=DL3016
 RUN npm install --global "$(node -p "require('./package.json').packageManager")"
 COPY prisma ./prisma
 RUN pnpm install --frozen-lockfile && pnpm exec prisma generate
