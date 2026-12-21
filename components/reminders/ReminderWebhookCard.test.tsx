@@ -1,6 +1,6 @@
 // components/reminders/ReminderWebhookCard.test.tsx
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { expectNoAxeViolations } from '@/tests/a11y/axe';
@@ -13,7 +13,23 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.useRealTimers();
 });
+
+const activeWebhook = {
+  createdByName: 'Oliver',
+  createdLabel: 'Dec 21, 2026',
+  lastUsedLabel: null,
+  active: true,
+};
+
+/** Enable the webhook so the one-time URL (and its Copy button) is on screen. */
+async function revealUrl(user: ReturnType<typeof userEvent.setup>) {
+  const onCreate = vi.fn(async () => ({ ok: true as const, data: { token: 'TOKEN123' } }));
+  render(<ReminderWebhookCard {...base} webhook={null} onCreate={onCreate} />);
+  await user.click(screen.getByRole('button', { name: 'Enable webhook' }));
+  await screen.findByDisplayValue('https://hm.example/api/reminders/hooks/TOKEN123');
+}
 
 const base = {
   reminderId: 'r1',
@@ -147,5 +163,74 @@ describe('ReminderWebhookCard', () => {
     expect(pre.textContent).toContain(
       `payload: '{"notes": {{ (notes | default("")) | to_json }}}'`,
     );
+  });
+
+  it('copy: writes the URL to the clipboard, then the label reverts', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    await revealUrl(user);
+    // userEvent.setup() installs a clipboard stub on navigator; spy on that one.
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    expect(writeText).toHaveBeenCalledWith('https://hm.example/api/reminders/hooks/TOKEN123');
+    expect(await screen.findByRole('button', { name: 'Copied!' })).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(2000));
+    expect(await screen.findByRole('button', { name: 'Copy' })).toBeInTheDocument();
+  });
+
+  it('copy: a clipboard failure toasts instead of claiming success', async () => {
+    const { toast } = await import('sonner');
+    const user = userEvent.setup();
+    await revealUrl(user);
+    vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('denied'));
+
+    await user.click(screen.getByRole('button', { name: 'Copy' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not copy'));
+    expect(screen.queryByRole('button', { name: 'Copied!' })).not.toBeInTheDocument();
+  });
+
+  it('falls back to a generic error when create returns no message', async () => {
+    const { toast } = await import('sonner');
+    const onCreate = vi.fn(async () => ({ ok: false as const }));
+    render(<ReminderWebhookCard {...base} webhook={null} onCreate={onCreate} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not create webhook'));
+    expect(screen.queryByDisplayValue(/\/api\/reminders\/hooks\//)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['the action error', { ok: false as const, formError: 'Not found' }, 'Not found'],
+    ['a generic error', { ok: false as const }, 'Could not revoke webhook'],
+  ])('a failed revoke shows %s and keeps the card enabled', async (_, result, message) => {
+    const { toast } = await import('sonner');
+    const onRevoke = vi.fn(async () => result);
+    render(
+      <ReminderWebhookCard
+        {...base}
+        onCreate={vi.fn()}
+        onRevoke={onRevoke}
+        webhook={activeWebhook}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke webhook' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(message));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it('names the HA command "reminder" when the title has no letters or digits', async () => {
+    const onCreate = vi.fn(async () => ({ ok: true as const, data: { token: 'T' } }));
+    render(
+      <ReminderWebhookCard {...base} reminderTitle="!!!" webhook={null} onCreate={onCreate} />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
+    const pre = await screen.findByText(/rest_command:/);
+    expect(pre.textContent).toContain('complete_reminder:');
+    expect(pre.textContent).toContain('!secret house_manager_reminder');
   });
 });
