@@ -192,3 +192,15 @@ export async function listUpcomingReminders(limit = 5) {
   }
   return out;
 }
+
+/** Webhook metadata for the reminder detail card. Never selects tokenHash. */
+export async function getReminderWebhook(reminderId: string) {
+  return prisma.reminderWebhook.findUnique({
+    where: { reminderId },
+    select: {
+      createdAt: true,
+      lastUsedAt: true,
+      createdBy: { select: { name: true, email: true } },
+    },
+  });
+}

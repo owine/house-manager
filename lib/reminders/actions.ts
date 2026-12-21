@@ -1,4 +1,5 @@
 'use server';
+import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
@@ -14,8 +15,10 @@ import {
   completeReminderSchema,
   createReminderSchema,
   parseRecurrence,
+  reminderWebhookActionSchema,
   updateReminderSchema,
 } from './schema';
+import { generateWebhookToken, hashWebhookToken } from './webhook-token';
 
 // Composite where for ownership-gated reminder lookups. A reminder is "owned"
 // by every user listed in its notifyUserIds array; only those users may
@@ -486,4 +489,68 @@ export async function completeReminder(input: unknown): Promise<ActionResult<{ i
 
   revalidateReminderPaths(reminder.targets, id);
   return { ok: true, data: { id } };
+}
+
+/**
+ * Enable or regenerate a reminder's inbound completion webhook. Returns the
+ * plaintext token exactly once; only its sha256 is stored. Regenerating
+ * overwrites the hash (the old URL dies immediately) and re-attributes the
+ * webhook to the caller.
+ */
+export async function createReminderWebhook(
+  input: unknown,
+): Promise<ActionResult<{ token: string }>> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, formError: 'Unauthorized' };
+  const userId = session.user.id;
+
+  const parsed = reminderWebhookActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+    };
+  }
+  const { reminderId } = parsed.data;
+
+  const reminder = await prisma.reminder.findFirst({
+    where: ownedReminderWhere(reminderId, userId),
+    select: { id: true },
+  });
+  if (!reminder) return { ok: false, formError: 'Not found' };
+
+  const token = generateWebhookToken();
+  const tokenHash = hashWebhookToken(token);
+  await prisma.reminderWebhook.upsert({
+    where: { reminderId },
+    create: { reminderId, tokenHash, createdById: userId },
+    update: { tokenHash, createdById: userId, createdAt: new Date(), lastUsedAt: null },
+  });
+
+  revalidatePath(`/reminders/${reminderId}`);
+  return { ok: true, data: { token } };
+}
+
+export async function revokeReminderWebhook(input: unknown): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, formError: 'Unauthorized' };
+
+  const parsed = reminderWebhookActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+    };
+  }
+  const { reminderId } = parsed.data;
+
+  const reminder = await prisma.reminder.findFirst({
+    where: ownedReminderWhere(reminderId, session.user.id),
+    select: { id: true },
+  });
+  if (!reminder) return { ok: false, formError: 'Not found' };
+
+  await prisma.reminderWebhook.deleteMany({ where: { reminderId } });
+  revalidatePath(`/reminders/${reminderId}`);
+  return { ok: true, data: undefined };
 }
