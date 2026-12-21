@@ -54,9 +54,12 @@ const nextConfig: NextConfig = {
     : undefined,
   // Don't advertise the framework on every response.
   poweredByHeader: false,
-  // When `next dev` detects a coding agent it writes an untracked AGENTS.md
-  // (generate-agent-files.js). CLAUDE.md already carries that guidance, so
-  // the file was only ever a dirty tree. False also makes Next delete it.
+  // AGENTS.md holds independent managed blocks (generate-agent-files.js).
+  // This one (docs rules) stays off: CLAUDE.md already carries that guidance.
+  // The upgrade-reminder block (experimental.agentUpgrade, default 'security')
+  // stays ON: it only fires when the installed Next has a security advisory
+  // with a fix ready. Its AGENTS.md block is committed (so the tree stays
+  // clean) and imported from CLAUDE.md (so Claude Code actually reads it).
   agentRules: false,
   async headers() {
     return [

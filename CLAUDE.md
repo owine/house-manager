@@ -550,3 +550,15 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This section is hand-maintained; `next dev` does not touch this file. Next 16.4 writes the
 same block to `AGENTS.md` when it detects a coding agent, which `agentRules: false` in
 `next.config.ts` turns off (see `node_modules/next/dist/server/lib/generate-agent-files.js`).
+
+`AGENTS.md` holds **independent** managed blocks, each with its own switch. The docs-rules
+block above is off. The **upgrade-reminder** block (`experimental.agentUpgrade`, Next 16.5,
+default `'security'`) is deliberately **on and committed**. It fires only when the installed
+Next has a security advisory with a fix ready: an agent-run `next dev`/`next build` then stops
+once with instructions to report the upgrade. Report it to the user, and don't upgrade by hand:
+Renovate owns version bumps (tick the Dependency Dashboard entry to pull it in sooner).
+`next dev` keeps the committed block in sync. If `AGENTS.md` shows up modified or with a new
+block after a Next bump, that is Next adding or changing a managed block: read
+`generate-agent-files.js` and decide on purpose whether to keep it.
+
+@AGENTS.md
