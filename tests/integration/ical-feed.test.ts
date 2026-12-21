@@ -47,6 +47,34 @@ async function fetchFeed(token: string): Promise<string> {
   return res.text();
 }
 
+function get(token: string) {
+  return GET(new Request(`http://test/api/calendar/${token}`), {
+    params: Promise.resolve({ token }),
+  });
+}
+
+describe('ICS feed route — token lookup', () => {
+  it('strips a trailing .ics before looking the token up', async () => {
+    const withSuffix = await get('tok-abc.ics');
+    expect(withSuffix.status).toBe(200);
+    expect(withSuffix.headers.get('content-type')).toBe('text/calendar; charset=utf-8');
+    // The bare token is the same feed.
+    expect((await get('tok-abc')).status).toBe(200);
+  });
+
+  it('returns 404 for an unknown token, with or without .ics', async () => {
+    expect((await get('nope')).status).toBe(404);
+    expect((await get('nope.ics')).status).toBe(404);
+  });
+
+  it('strips only the suffix: a token that merely contains ".ics" is looked up whole', async () => {
+    await ctx.prisma.user.update({ where: { id: 'u1' }, data: { icsToken: 'a.icsb' } });
+    expect((await get('a.icsb')).status).toBe(200);
+    expect((await get('a.icsb.ics')).status).toBe(200);
+    expect((await get('a')).status).toBe(404);
+  });
+});
+
 describe('ICS feed route', () => {
   it('shows a recurring reminder with a ✅ completed event on the completion date', async () => {
     const reminder = await ctx.prisma.reminder.create({

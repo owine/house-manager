@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { signInAs } from './ai/_mock-auth';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
 // The file route is the XSS boundary for every stored file (lib/attachments/
@@ -45,9 +46,16 @@ vi.mock('@/lib/queue', async (importOriginal) => {
     getBoss: vi.fn(async () => ({ send: vi.fn(async () => 'fake-job-id') })),
   };
 });
-vi.mock('@/lib/auth', () => ({
-  auth: vi.fn(async () => ({ user: { id: 'u1', name: 'Test' } })),
-}));
+// Per-file by design: see the header of ./ai/_mock-auth.ts.
+vi.mock('@/lib/auth', async () => {
+  const { currentUserId } = await import('./ai/_mock-auth');
+  return {
+    auth: vi.fn(async () => {
+      const id = currentUserId();
+      return id ? { user: { id, name: 'Test' } } : null;
+    }),
+  };
+});
 
 let ctx: IntegrationContext;
 let GET: typeof import('@/app/api/files/[id]/route').GET;
@@ -67,6 +75,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  signInAs('u1');
   await ctx.prisma.attachment.deleteMany();
   await ctx.prisma.incomingEmail.deleteMany();
   await ctx.prisma.user.deleteMany();
@@ -88,17 +97,33 @@ function expectSandboxedDownload(res: Response) {
 }
 
 /** A row + file exactly as pre-fix ingest left them: the sender's type, verbatim. */
-async function seedStoredFile(args: { mimeType: string; filename: string; bytes: Buffer }) {
-  const storagePath = join('legacy', randomUUID(), 'file');
-  const abs = join(mockedFilesDir, storagePath);
-  mkdirSync(dirname(abs), { recursive: true });
-  writeFileSync(abs, args.bytes);
+async function seedStoredFile(args: {
+  mimeType: string;
+  filename: string;
+  bytes: Buffer;
+  /** Row's storagePath verbatim; nothing is written to disk when given. */
+  storagePath?: string;
+  /** Written beside the file and recorded as the row's thumbnailPath. */
+  thumbnail?: Buffer;
+}) {
+  const storagePath = args.storagePath ?? join('legacy', randomUUID(), 'file');
+  let thumbnailPath: string | undefined;
+  if (args.storagePath === undefined) {
+    const abs = join(mockedFilesDir, storagePath);
+    mkdirSync(dirname(abs), { recursive: true });
+    writeFileSync(abs, args.bytes);
+    if (args.thumbnail) {
+      thumbnailPath = join(dirname(storagePath), 'thumb.webp');
+      writeFileSync(join(mockedFilesDir, thumbnailPath), args.thumbnail);
+    }
+  }
   return ctx.prisma.attachment.create({
     data: {
       filename: args.filename,
       mimeType: args.mimeType,
       sizeBytes: args.bytes.length,
       storagePath,
+      thumbnailPath,
       uploadedById: 'u1',
     },
     select: { id: true },
@@ -187,6 +212,79 @@ describe('GET /api/files/[id] — rows stored before ingest sniffed anything', (
       expect(res.headers.get('content-security-policy')).toBe(cspFor(mimeType));
       expect(res.headers.get('content-length')).toBe(String(bytes.length));
     }
+  });
+});
+
+describe('GET /api/files/[id] — gate and lookups', () => {
+  it('returns 401 without a session', async () => {
+    const row = await seedStoredFile({ mimeType: 'image/jpeg', filename: 'a.jpg', bytes: JPG });
+    signInAs(null);
+    const res = await getFile(row.id);
+    expect(res.status).toBe(401);
+    expect(await res.text()).toBe('Unauthorized');
+  });
+
+  it('returns 404 for an unknown id', async () => {
+    const res = await getFile(randomUUID());
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 for ?thumb=1 on a row with no thumbnail', async () => {
+    const row = await seedStoredFile({ mimeType: 'image/jpeg', filename: 'a.jpg', bytes: JPG });
+    const res = await getFile(row.id, '?thumb=1');
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 when the row exists but its file is gone from disk', async () => {
+    const row = await seedStoredFile({
+      mimeType: 'image/jpeg',
+      filename: 'a.jpg',
+      bytes: JPG,
+      storagePath: join('gone', randomUUID(), 'file'),
+    });
+    const res = await getFile(row.id);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 404 when the stored path is a directory (stat passes, the head read fails)', async () => {
+    const storagePath = join('dir', randomUUID());
+    mkdirSync(join(mockedFilesDir, storagePath), { recursive: true });
+    const row = await seedStoredFile({
+      mimeType: 'application/pdf',
+      filename: 'a.pdf',
+      bytes: PDF,
+      storagePath,
+    });
+    const res = await getFile(row.id);
+    expect(res.status).toBe(404);
+  });
+
+  it('returns 500 for a stored path that escapes FILES_DIR', async () => {
+    const row = await seedStoredFile({
+      mimeType: 'image/jpeg',
+      filename: 'a.jpg',
+      bytes: JPG,
+      storagePath: '../../etc/passwd',
+    });
+    const res = await getFile(row.id);
+    expect(res.status).toBe(500);
+    expect(await res.text()).toBe('Bad path');
+  });
+
+  it('serves the thumbnail as inline webp for ?thumb=1', async () => {
+    const thumb = Buffer.from('RIFF\x00\x00\x00\x00WEBPVP8 fake');
+    const row = await seedStoredFile({
+      mimeType: 'image/jpeg',
+      filename: 'a.jpg',
+      bytes: JPG,
+      thumbnail: thumb,
+    });
+    const res = await getFile(row.id, '?thumb=1');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/webp');
+    expect(res.headers.get('content-length')).toBe(String(thumb.length));
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(Buffer.from(await res.arrayBuffer()).equals(thumb)).toBe(true);
   });
 });
 
