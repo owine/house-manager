@@ -26,7 +26,7 @@ export function isCompletedOnHouseDay(
 const WEBHOOK_NOTES_PREFIX = 'Completed via webhook';
 
 /** Completion notes for a webhook hit. HA's template always sends `notes`, often "". */
-export function webhookCompletionNotes(notes: string | undefined): string {
+export function webhookCompletionNotes(notes: string | null | undefined): string {
   const trimmed = notes?.trim();
   return trimmed ? `${WEBHOOK_NOTES_PREFIX} — ${trimmed}` : WEBHOOK_NOTES_PREFIX;
 }

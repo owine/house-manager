@@ -117,8 +117,13 @@ Public route (no session), gated by the token.
    from an unknown token).
 3. Reminder inactive, or zero targets → **409** `{ ok: false, error }`.
 4. Body: optional. If present it must be JSON matching a strict
-   `reminderWebhookBodySchema = z.object({ notes: z.string().max(2000).optional() }).strict()`.
-   Malformed JSON or schema failure → **400**. Empty body is accepted.
+   `reminderWebhookBodySchema = z.object({ notes: z.string().max(2000).nullish() }).strict()`
+   (`null` is treated as no notes: HA's `default("")` does not replace None, so an
+   unavailable sensor would otherwise 400 and lose the completion).
+   Malformed JSON or schema failure → **400** `{ ok: false, error, formErrors, fieldErrors }`.
+   Empty body is accepted. Bodies over 16 KiB (checked via `content-length` and
+   again on the read text, after the 404/409 checks) → **413**
+   `{ ok: false, error: 'Payload too large' }`.
 5. Compute `tz = getHouseTimezone()`, `today = startOfDayUtc(now, tz)`,
    `nextDueOn = computeNextDueOn(recurrence, today)`.
 6. Skip targets where `lastCompletedOn` is set and

@@ -22,6 +22,14 @@ import { startOfDayUtc } from '@/lib/time/tz';
 
 const log = getLogger('reminder-webhook');
 
+// Module-local: route.ts may only export POST.
+const MAX_BODY_BYTES = 16 * 1024;
+
+const tooLarge = (reminderId: string) => {
+  log.warn({ reminderId }, 'reminder-webhook: payload too large');
+  return NextResponse.json({ ok: false, error: 'Payload too large' }, { status: 413 });
+};
+
 /** A calendar date as YYYY-MM-DD, read in UTC (never through a tz). */
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -55,8 +63,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     },
   });
 
-  if (!hook || !hook.reminder.notifyUserIds.includes(hook.createdById)) {
-    log.warn({ found: Boolean(hook) }, 'reminder-webhook: unknown token or creator lost access');
+  if (!hook?.reminder.notifyUserIds.includes(hook.createdById)) {
+    log.warn(
+      { found: Boolean(hook), reminderId: hook?.reminder.id },
+      'reminder-webhook: unknown token or creator lost access',
+    );
     return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 });
   }
   const { reminder } = hook;
@@ -72,8 +83,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     );
   }
 
+  const declared = Number(req.headers.get('content-length'));
+  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) return tooLarge(reminder.id);
+
   let body: unknown = {};
   const raw = await req.text();
+  if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) return tooLarge(reminder.id);
   if (raw.trim() !== '') {
     try {
       body = JSON.parse(raw);
@@ -85,8 +100,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   const parsed = reminderWebhookBodySchema.safeParse(body);
   if (!parsed.success) {
     log.warn({ reminderId: reminder.id }, 'reminder-webhook: invalid body');
+    const { formErrors, fieldErrors } = parsed.error.flatten();
     return NextResponse.json(
-      { ok: false, error: 'Invalid body', fieldErrors: parsed.error.flatten().fieldErrors },
+      { ok: false, error: 'Invalid body', formErrors, fieldErrors },
       { status: 400 },
     );
   }

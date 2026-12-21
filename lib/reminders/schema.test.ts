@@ -446,6 +446,9 @@ describe('reminderWebhookBodySchema', () => {
   it('accepts an empty object', () => {
     expect(reminderWebhookBodySchema.safeParse({}).success).toBe(true);
   });
+  it('accepts null notes', () => {
+    expect(reminderWebhookBodySchema.safeParse({ notes: null }).success).toBe(true);
+  });
   it('accepts notes', () => {
     const r = reminderWebhookBodySchema.safeParse({ notes: 'Closed in 11s' });
     expect(r.success && r.data.notes).toBe('Closed in 11s');

@@ -237,7 +237,7 @@ export const completeReminderSchema = z.object({
  * scope) is a 400 instead of being silently ignored.
  */
 export const reminderWebhookBodySchema = z
-  .object({ notes: z.string().max(2000).optional() })
+  .object({ notes: z.string().max(2000).nullish() })
   .strict();
 
 /** Input to createReminderWebhook / revokeReminderWebhook. */

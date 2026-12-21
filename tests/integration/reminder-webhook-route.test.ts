@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateWebhookToken, hashWebhookToken } from '@/lib/reminders/webhook-token';
+import { enqueueSearchIndex } from '@/lib/search/client';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
@@ -96,6 +97,57 @@ describe('POST /api/reminders/hooks/[token]', () => {
 
     const hook = await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } });
     expect(hook.lastUsedAt?.getTime()).toBe(EVENING_IN_CHICAGO.getTime());
+
+    const target = await ctx.prisma.reminderTarget.findFirstOrThrow({ where: { reminderId } });
+    expect(target.nextDueOn.toISOString().slice(0, 10)).toBe('2026-08-13');
+    expect(target.lastCompletedOn?.getTime()).toBe(EVENING_IN_CHICAGO.getTime());
+    expect(enqueueSearchIndex).toHaveBeenCalledWith('reminder', reminderId, 'upsert');
+  });
+
+  it('skips a target already completed today and completes the other', async () => {
+    const { token, reminderId } = await seed();
+    const cat = await ctx.prisma.category.findFirstOrThrow({
+      where: { slug: 'reminder-webhook-route' },
+    });
+    const item2 = await ctx.prisma.item.create({ data: { name: 'Second', categoryId: cat.id } });
+    const a = await ctx.prisma.reminderTarget.findFirstOrThrow({ where: { reminderId } });
+    await ctx.prisma.reminderTarget.update({
+      where: { id: a.id },
+      data: { lastCompletedOn: new Date('2026-07-14T15:00:00Z') },
+    });
+    const b = await ctx.prisma.reminderTarget.create({
+      data: { reminderId, itemId: item2.id, nextDueOn: JUL_14 },
+    });
+
+    const res = await call(token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: true, completed: 1 });
+    const completions = await ctx.prisma.reminderCompletion.findMany({ where: { reminderId } });
+    expect(completions).toHaveLength(1);
+    expect(completions[0].targetId).toBe(b.id);
+    const aAfter = await ctx.prisma.reminderTarget.findUniqueOrThrow({ where: { id: a.id } });
+    expect(aAfter.nextDueOn.getTime()).toBe(JUL_14.getTime());
+    const bAfter = await ctx.prisma.reminderTarget.findUniqueOrThrow({ where: { id: b.id } });
+    expect(bAfter.nextDueOn.toISOString().slice(0, 10)).toBe('2026-08-13');
+  });
+
+  it('treats null notes as none', async () => {
+    const { token, reminderId } = await seed();
+    expect((await call(token, JSON.stringify({ notes: null }))).status).toBe(200);
+    expect(
+      (await ctx.prisma.reminderCompletion.findFirstOrThrow({ where: { reminderId } })).notes,
+    ).toBe('Completed via webhook');
+  });
+
+  it('413s an oversize body and writes nothing', async () => {
+    const { token, reminderId } = await seed();
+    const res = await call(token, JSON.stringify({ notes: 'x'.repeat(17 * 1024) }));
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ ok: false, error: 'Payload too large' });
+    expect(await ctx.prisma.reminderCompletion.count()).toBe(0);
+    expect(
+      (await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } })).lastUsedAt,
+    ).toBeNull();
   });
 
   it('appends caller notes; empty notes give the bare prefix', async () => {
@@ -158,20 +210,35 @@ describe('POST /api/reminders/hooks/[token]', () => {
   });
 
   it('409s an inactive reminder', async () => {
-    const { token } = await seed({ active: false });
-    expect((await call(token)).status).toBe(409);
+    const { token, reminderId } = await seed({ active: false });
+    const res = await call(token);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('Reminder is inactive');
+    expect(
+      (await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } })).lastUsedAt,
+    ).toBeNull();
   });
 
   it('409s a chore with no targets', async () => {
-    const { token } = await seed({ kind: 'CHORE', targets: false });
-    expect((await call(token)).status).toBe(409);
+    const { token, reminderId } = await seed({ kind: 'CHORE', targets: false });
+    const res = await call(token);
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe('Reminder has no targets');
+    expect(
+      (await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } })).lastUsedAt,
+    ).toBeNull();
   });
 
   it('400s malformed JSON and unknown keys', async () => {
-    const { token } = await seed();
+    const { token, reminderId } = await seed();
     expect((await call(token, '{not json')).status).toBe(400);
-    expect((await call(token, JSON.stringify({ status: 'failed' }))).status).toBe(400);
+    const res = await call(token, JSON.stringify({ status: 'failed' }));
+    expect(res.status).toBe(400);
+    expect((await res.json()).formErrors.length).toBeGreaterThan(0);
     expect(await ctx.prisma.reminderCompletion.count()).toBe(0);
+    expect(
+      (await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } })).lastUsedAt,
+    ).toBeNull();
   });
 
   it('revalidates /chores and the reminder page', async () => {

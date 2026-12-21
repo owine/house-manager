@@ -29,6 +29,9 @@ describe('webhookCompletionNotes', () => {
   it('uses the bare prefix with no notes', () => {
     expect(webhookCompletionNotes(undefined)).toBe('Completed via webhook');
   });
+  it('treats null notes as none', () => {
+    expect(webhookCompletionNotes(null)).toBe('Completed via webhook');
+  });
   it('treats empty and whitespace-only notes as none', () => {
     expect(webhookCompletionNotes('')).toBe('Completed via webhook');
     expect(webhookCompletionNotes('   ')).toBe('Completed via webhook');
