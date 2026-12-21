@@ -1798,7 +1798,7 @@ pnpm verify
 pnpm test:integration
 ```
 
-Expected: both green. `pnpm verify` includes knip: if it flags an export as unused (e.g. `CompletableTarget` / `CompletionServiceRecord` types used only inside `complete.ts`), drop the `export` rather than adding ignores.
+Expected: both green. `pnpm verify` includes knip: if it flags an unused export, drop the `export` rather than adding ignores.
 
 - [ ] **Step 3: Manual check in the running app**
 
@@ -1812,7 +1812,7 @@ Open a reminder, enable the webhook, and confirm:
 - `curl -X POST -H 'content-type: application/json' -d '{"notes":"manual"}' <url>` returns 200, and the history shows "Completed via webhook — manual";
 - a second curl returns `alreadyCompleted: true`.
 
-Then stop the dev server and `docker compose stop db meilisearch`.
+Then stop the dev server. Leave `db` and `meilisearch` running: Step 4b's visual harness needs host Postgres (5432) and Meilisearch (7700).
 
 - [ ] **Step 4: Commit**
 
@@ -1838,6 +1838,8 @@ git add tests/e2e/visual.spec.ts-snapshots/reminder-detail-*.png
 git commit -m "test(visual): refresh reminder-detail baselines for the webhook card"
 git log --oneline -1
 ```
+
+Infra stays up for Step 5's `pnpm test:local`. Run `docker compose stop db meilisearch` after it.
 
 - [ ] **Step 5: Full pre-merge suite**
 
