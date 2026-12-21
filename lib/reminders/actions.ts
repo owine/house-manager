@@ -1,6 +1,4 @@
 'use server';
-import { createId } from '@paralleldrive/cuid2';
-import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
@@ -10,6 +8,7 @@ import { enqueueSearchIndex } from '@/lib/search/client';
 import type { PartTargetInput } from '@/lib/targets/schema';
 import { startOfDayUtc } from '@/lib/time/tz';
 import { withWeeklyAnchor } from './anchor';
+import { completeTargets, revalidateReminderPaths } from './complete';
 import { computeNextDueOn } from './recurrence';
 import {
   completeReminderSchema,
@@ -24,20 +23,6 @@ import {
 // below — kept as a helper so the access predicate has one definition.
 function ownedReminderWhere(id: string, userId: string) {
   return { id, notifyUserIds: { has: userId } } as const;
-}
-
-function revalidateReminderPaths(
-  targets: { itemId: string | null; systemId: string | null; partId: string | null }[],
-  reminderId: string,
-) {
-  revalidatePath('/reminders');
-  revalidatePath(`/reminders/${reminderId}`);
-  revalidatePath('/dashboard');
-  for (const t of targets) {
-    if (t.itemId) revalidatePath(`/items/${t.itemId}`);
-    if (t.systemId) revalidatePath(`/systems/${t.systemId}`);
-    if (t.partId) revalidatePath(`/parts/${t.partId}`);
-  }
 }
 
 async function validateTargets(
@@ -475,70 +460,25 @@ export async function completeReminder(input: unknown): Promise<ActionResult<{ i
   const recurrence = parseRecurrence(reminder.recurrence);
   const nextDueOn = computeNextDueOn(recurrence, today);
 
-  const completionToServiceRecord = new Map<string, string>();
-
-  await prisma.$transaction(async (tx) => {
-    for (const tid of selectedIds) {
-      const target = targetById.get(tid);
-      if (!target) continue;
-
-      const completion = await tx.reminderCompletion.create({
-        data: {
-          id: createId(),
-          reminderId: id,
-          targetId: tid,
-          completedById: userId,
-          completedOn: now,
-          notes: notes || null,
-        },
-        select: { id: true },
-      });
-
-      await tx.reminderTarget.update({
-        where: { id: tid },
-        data: { lastCompletedOn: now, nextDueOn },
-      });
-
-      if (reminder.autoCreateServiceRecord && serviceRecord) {
-        // Mirror the target's parent (item, system or part) onto a fresh
-        // ServiceRecord + ServiceRecordTarget so the multi-target shape
-        // stays consistent post-Task-2. All three columns must be carried:
-        // service_record_targets_parent_xor requires exactly one non-NULL, so
-        // dropping partId makes the row all-NULL and throws inside the
-        // transaction on the "complete the filter reminder, log the swap" path.
-        const sr = await tx.serviceRecord.create({
-          data: {
-            // A calendar date, like every other performedOn. Written as an instant
-            // it filed an evening completion under TOMORROW -- and, because
-            // /service filters `performedOn: { lte: <UTC midnight> }`, silently
-            // excluded the record from a date range that should contain it.
-            performedOn: today,
-            summary: serviceRecord.summary,
-            notes: serviceRecord.notes || null,
-            cost: serviceRecord.cost,
-            vendorId: serviceRecord.vendorId ?? null,
-            targets: {
-              create: [
-                {
-                  itemId: target.itemId ?? null,
-                  systemId: target.systemId ?? null,
-                  partId: target.partId ?? null,
-                },
-              ],
-            },
-          },
-          select: { id: true },
-        });
-        await tx.reminderCompletion.update({
-          where: { id: completion.id },
-          data: { createdServiceRecordId: sr.id },
-        });
-        completionToServiceRecord.set(completion.id, sr.id);
-      }
-    }
+  const selectedTargets = selectedIds.flatMap((tid) => {
+    const t = targetById.get(tid);
+    return t ? [t] : [];
   });
 
-  for (const srId of completionToServiceRecord.values()) {
+  const { serviceRecordIds } = await prisma.$transaction((tx) =>
+    completeTargets(tx, {
+      reminderId: id,
+      targets: selectedTargets,
+      userId,
+      now,
+      today,
+      nextDueOn,
+      notes: notes || null,
+      serviceRecord: reminder.autoCreateServiceRecord ? serviceRecord : undefined,
+    }),
+  );
+
+  for (const srId of serviceRecordIds) {
     await enqueueSearchIndex('service', srId, 'upsert');
     await enqueueEmbed('SERVICE_RECORD', srId);
   }
