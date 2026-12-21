@@ -321,22 +321,33 @@ is `null` for one-time reminders. Responses: 200, 400 (bad body), 404 (unknown o
 revoked token, or its creator no longer owns the reminder), 409 (reminder
 paused or has no targets), 413 (body over 16 KiB).
 
-Like the calendar feed URL, the token lives in the path, so reverse-proxy
-access logs record it (the app's own logs and Sentry mask it). If the person
-who enabled the webhook is later removed from the reminder's notify list, calls
-404 and the card shows an **Inactive** warning; Regenerate re-enables it.
+The token can go in the path, as above, or in a header:
+`POST <APP_URL>/api/reminders/hooks` with `Authorization: Bearer <token>`.
+Both behave identically. The header form keeps the token out of every URL,
+which matters because reverse-proxy access logs record request paths, and Home
+Assistant logs the full URL of a failed call (the app's own logs and Sentry
+mask the token either way). A missing or malformed `Authorization` header gets
+401 with a `WWW-Authenticate: Bearer` challenge; a well-formed but unknown token
+gets the same 404 as the path form.
 
-Home Assistant (the card generates names from the reminder title):
+If the person who enabled the webhook is later removed from the reminder's
+notify list, calls 404 and the card shows an **Inactive** warning; Regenerate
+re-enables it.
+
+Home Assistant, header form (the card generates this, names included, from the
+reminder title):
 
 ```yaml
 # secrets.yaml
-house_manager_water_main: https://hm.example/api/reminders/hooks/<token>
+house_manager_water_main_valve: "Bearer <token>"
 
 # configuration.yaml
 rest_command:
   complete_water_main_valve:
-    url: !secret house_manager_water_main
+    url: https://hm.example/api/reminders/hooks
     method: POST
+    headers:
+      authorization: !secret house_manager_water_main_valve
     content_type: application/json
     payload: '{"notes": {{ (notes | default("")) | to_json }}}'
 ```

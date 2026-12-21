@@ -53,4 +53,18 @@ test('a webhook POST completes the reminder', async ({ page, context }) => {
   await page.reload();
   await expect(page.getByText(/from e2e/)).toBeVisible();
   await expect(page.getByText(/last used/)).toBeVisible();
+
+  // The header form, through real routing: `hooks` must not be swallowed by
+  // `hooks/[token]`, and the header must reach the handler. Same house day, so
+  // it reports alreadyCompleted rather than completing twice.
+  const token = url.split('/').pop();
+  const bearer = await page.request.post('/api/reminders/hooks', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(bearer.status()).toBe(200);
+  expect(await bearer.json()).toMatchObject({ ok: true, alreadyCompleted: true });
+
+  const missing = await page.request.post('/api/reminders/hooks');
+  expect(missing.status()).toBe(401);
+  expect(missing.headers()['www-authenticate']).toBe('Bearer');
 });

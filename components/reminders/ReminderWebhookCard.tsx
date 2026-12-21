@@ -47,14 +47,24 @@ function slugify(title: string): string {
   );
 }
 
-function haSnippet(title: string): string {
+/**
+ * Home Assistant config for the header form: the token sits in secrets.yaml as
+ * the whole Authorization value, so it never appears in the URL HA logs when a
+ * call fails.
+ */
+function haSnippet(title: string, appUrl: string, token: string): string {
   const slug = slugify(title);
   return [
-    `# configuration.yaml (put the URL above in secrets.yaml as house_manager_${slug})`,
+    '# secrets.yaml',
+    `house_manager_${slug}: "Bearer ${token}"`,
+    '',
+    '# configuration.yaml',
     'rest_command:',
     `  complete_${slug}:`,
-    `    url: !secret house_manager_${slug}`,
+    `    url: ${appUrl}/api/reminders/hooks`,
     '    method: POST',
+    '    headers:',
+    `      authorization: !secret house_manager_${slug}`,
     '    content_type: application/json',
     `    payload: '{"notes": {{ (notes | default("")) | to_json }}}'`,
   ].join('\n');
@@ -74,6 +84,7 @@ export function ReminderWebhookCard({
   const [copied, setCopied] = useState(false);
 
   const url = revealedToken ? `${appUrl}/api/reminders/hooks/${revealedToken}` : null;
+  const snippet = revealedToken ? haSnippet(reminderTitle, appUrl, revealedToken) : null;
 
   function create() {
     startTransition(async () => {
@@ -139,9 +150,12 @@ export function ReminderWebhookCard({
             <p className="text-muted-foreground">
               Copy it now: it won't be shown again. Anyone with this URL can complete this reminder.
             </p>
-            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
-              {haSnippet(reminderTitle)}
-            </pre>
+            <p className="text-muted-foreground">
+              Or send the token as <code>Authorization: Bearer …</code> to{' '}
+              <code>/api/reminders/hooks</code>, which keeps it out of URLs and logs. The Home
+              Assistant config below does that:
+            </p>
+            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">{snippet}</pre>
           </div>
         )}
 
