@@ -125,7 +125,10 @@ Public route (no session), gated by the token.
    `startOfDayUtc(lastCompletedOn, tz).getTime() === today.getTime()`
    (`lastCompletedOn` is an instant, so it goes through the tz; never compare
    `nextDueOn`; compare with `getTime()`, since these are two Date objects). This lives in
-   a small pure exported function so it can be unit-tested. If every target is
+   a small pure exported function in `lib/reminders/complete.ts` (never in
+   `route.ts`: Next's route type validation rejects any export other than HTTP
+   method handlers and route config, and that fails only at `next build`), so it can
+   be unit-tested. If every target is
    skipped → **200** `{ ok: true, alreadyCompleted: true, nextDueOn }`, where
    `nextDueOn` is the **stored** earliest target `nextDueOn` (what is actually
    scheduled), and nothing is written (not even `lastUsedAt`).
