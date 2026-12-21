@@ -394,10 +394,10 @@ A pure refactor plus one behavior addition (`/chores` revalidation). The existin
 - [ ] **Step 1: Baseline the existing completion tests (they must pass now)**
 
 ```bash
-pnpm exec vitest run tests/integration/reminder-completion-house-day.test.ts tests/integration/reminder-per-target-completion.test.ts tests/integration/reminder-multi-target.test.ts tests/integration/reminders.test.ts tests/integration/reminders-auth.test.ts
+pnpm exec vitest run tests/integration/reminder-completion-house-day.test.ts tests/integration/reminder-per-target-completion.test.ts tests/integration/reminder-multi-target.test.ts tests/integration/reminders.test.ts tests/integration/reminders-auth.test.ts tests/integration/parts-target-reconciliation.test.ts tests/integration/reminders-chores-optional-targets.test.ts
 ```
 
-Expected: all PASS. If any fail before you touch anything, stop and report: don't refactor on a red baseline.
+Expected: all PASS. `parts-target-reconciliation.test.ts` (~line 142) holds the `autoCreateServiceRecord` + part-target case the spec calls out. If any fail before you touch anything, stop and report: don't refactor on a red baseline.
 
 - [ ] **Step 2: Add the transaction body and revalidation to `complete.ts`**
 
@@ -414,14 +414,15 @@ import type { completeReminderSchema } from './schema';
 Append:
 
 ```ts
-export type CompletableTarget = {
+// Not exported: only this module uses them, and knip flags unused exports.
+type CompletableTarget = {
   id: string;
   itemId: string | null;
   systemId: string | null;
   partId: string | null;
 };
 
-export type CompletionServiceRecord = NonNullable<
+type CompletionServiceRecord = NonNullable<
   z.infer<typeof completeReminderSchema>['serviceRecord']
 >;
 
@@ -557,14 +558,14 @@ The two `<<< MOVE … >>>` markers mean: cut the existing comments (the "Mirror 
   }
 ```
 
-4. If `createId` is no longer used anywhere in `actions.ts` after this, remove its import (Biome flags unused imports). Check with `grep -n createId lib/reminders/actions.ts`.
+4. Remove the now-unused imports from `actions.ts`: **`createId`** (`@paralleldrive/cuid2`; only the moved loop used it) and **`revalidatePath`** (`next/cache`; only the deleted local `revalidateReminderPaths` used it). `biome.json` sets `noUnusedImports: "error"`, so leaving either fails Step 4 and the pre-commit hook. Confirm with `grep -n "createId\|revalidatePath(" lib/reminders/actions.ts` (expect no matches). Task 7 re-adds `revalidatePath`.
 
 - [ ] **Step 4: Typecheck, lint, and re-run the baseline**
 
 ```bash
 pnpm typecheck
 pnpm exec biome check lib/reminders
-pnpm exec vitest run lib/reminders tests/integration/reminder-completion-house-day.test.ts tests/integration/reminder-per-target-completion.test.ts tests/integration/reminder-multi-target.test.ts tests/integration/reminders.test.ts tests/integration/reminders-auth.test.ts
+pnpm exec vitest run lib/reminders tests/integration/reminder-completion-house-day.test.ts tests/integration/reminder-per-target-completion.test.ts tests/integration/reminder-multi-target.test.ts tests/integration/reminders.test.ts tests/integration/reminders-auth.test.ts tests/integration/parts-target-reconciliation.test.ts tests/integration/reminders-chores-optional-targets.test.ts
 ```
 
 Expected: all PASS, the same set as Step 1.
@@ -805,7 +806,7 @@ Expected: FAIL, `actions.createReminderWebhook is not a function`.
 
 - [ ] **Step 3: Implement the actions**
 
-In `lib/reminders/actions.ts`, extend the `./schema` import with `reminderWebhookActionSchema`, add `import { generateWebhookToken, hashWebhookToken } from './webhook-token';`, and append:
+In `lib/reminders/actions.ts`, re-add `import { revalidatePath } from 'next/cache';` (Task 5 removed it), extend the `./schema` import with `reminderWebhookActionSchema`, add `import { generateWebhookToken, hashWebhookToken } from './webhook-token';`, and append:
 
 ```ts
 /**
@@ -896,7 +897,7 @@ export async function getReminderWebhook(reminderId: string) {
 - [ ] **Step 5: Run to verify pass**
 
 Run: `pnpm exec vitest run tests/integration/reminder-webhook-actions.test.ts`
-Expected: PASS (11 tests).
+Expected: PASS (10 tests).
 
 - [ ] **Step 6: Commit**
 
@@ -1196,11 +1197,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     try {
       body = JSON.parse(raw);
     } catch {
+      log.warn({ reminderId: reminder.id }, 'reminder-webhook: invalid JSON');
       return NextResponse.json({ ok: false, error: 'Invalid JSON' }, { status: 400 });
     }
   }
   const parsed = reminderWebhookBodySchema.safeParse(body);
   if (!parsed.success) {
+    log.warn({ reminderId: reminder.id }, 'reminder-webhook: invalid body');
     return NextResponse.json(
       { ok: false, error: 'Invalid body', fieldErrors: parsed.error.flatten().fieldErrors },
       { status: 400 },
@@ -1280,11 +1283,13 @@ The card is a client component. The server page injects the two actions as props
 ```tsx
 // components/reminders/ReminderWebhookCard.test.tsx
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { expectNoAxeViolations } from '@/tests/a11y/axe';
 import { ReminderWebhookCard } from './ReminderWebhookCard';
 
-const refresh = vi.fn();
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -1302,9 +1307,12 @@ const base = {
 describe('ReminderWebhookCard', () => {
   it('off: offers to enable, and shows the URL once after enabling', async () => {
     const onCreate = vi.fn(async () => ({ ok: true as const, data: { token: 'TOKEN123' } }));
-    render(<ReminderWebhookCard {...base} webhook={null} onCreate={onCreate} />);
+    const { container } = render(
+      <ReminderWebhookCard {...base} webhook={null} onCreate={onCreate} />,
+    );
+    await expectNoAxeViolations(container);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
 
     await waitFor(() => expect(onCreate).toHaveBeenCalledWith({ reminderId: 'r1' }));
     expect(
@@ -1335,17 +1343,36 @@ describe('ReminderWebhookCard', () => {
         webhook={{ createdByName: 'Oliver', createdLabel: 'Dec 21, 2026', lastUsedLabel: 'Dec 22, 2026' }}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Revoke' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Revoke webhook' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Revoke' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Revoke webhook' }));
     await waitFor(() => expect(base.onRevoke).toHaveBeenCalledWith({ reminderId: 'r1' }));
-    expect(refresh).toHaveBeenCalled();
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+  });
+
+  it('on: regenerate closes the dialog and reveals the new URL', async () => {
+    const onCreate = vi.fn(async () => ({ ok: true as const, data: { token: 'NEWTOKEN' } }));
+    render(
+      <ReminderWebhookCard
+        {...base}
+        onCreate={onCreate}
+        webhook={{ createdByName: 'Oliver', createdLabel: 'Dec 21, 2026', lastUsedLabel: null }}
+      />,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Regenerate' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Regenerate URL' }));
+    expect(
+      await screen.findByDisplayValue('https://hm.example/api/reminders/hooks/NEWTOKEN'),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
   });
 
   it('shows the action error', async () => {
     const onCreate = vi.fn(async () => ({ ok: false as const, formError: 'Not found' }));
     const { toast } = await import('sonner');
     render(<ReminderWebhookCard {...base} webhook={null} onCreate={onCreate} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Not found'));
   });
 });
@@ -1516,6 +1543,10 @@ export function ReminderWebhookCard({ reminderId, appUrl, webhook, onCreate, onR
   );
 }
 
+// AlertDialogAction is a plain <Button> and does NOT close the dialog
+// (components/ui/alert-dialog.tsx). Control `open` and close it on confirm,
+// the same pattern as components/systems/DeleteSystemButton.tsx. Otherwise
+// Regenerate leaves the modal sitting over the URL it just revealed.
 function ConfirmButton(props: {
   label: string;
   title: string;
@@ -1524,9 +1555,12 @@ function ConfirmButton(props: {
   disabled: boolean;
   onConfirm: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
-    <AlertDialog>
-      <AlertDialogTrigger render={<Button type="button" variant="outline" disabled={props.disabled} />}>
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger
+        render={<Button type="button" variant="outline" disabled={props.disabled} />}
+      >
         {props.label}
       </AlertDialogTrigger>
       <AlertDialogContent>
@@ -1536,7 +1570,14 @@ function ConfirmButton(props: {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction onClick={props.onConfirm}>{props.confirmLabel}</AlertDialogAction>
+          <AlertDialogAction
+            onClick={() => {
+              setOpen(false);
+              props.onConfirm();
+            }}
+          >
+            {props.confirmLabel}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
@@ -1544,16 +1585,12 @@ function ConfirmButton(props: {
 }
 ```
 
-Before relying on it, open `components/ui/alert-dialog.tsx` and check two things:
-1. `AlertDialogTrigger` accepts `render` (Base UI; not `asChild`).
-2. Whether `AlertDialogAction` closes the dialog on click. If it is a plain `Button` that doesn't close, either wrap it as `<AlertDialogPrimitive.Close render={<Button />}>` the way `AlertDialogCancel` does, or control `open` with state and close it in `onConfirm`. This is the repo's first use of `AlertDialog`, so verify it in the browser in Task 11 too.
-
-If `lucide-react` has no `Webhook` icon at the pinned version, use `Link2`.
+(`lucide-react` at the pinned 1.92.0 exports `Webhook`.)
 
 - [ ] **Step 4: Run to verify pass**
 
 Run: `pnpm exec vitest run components/reminders/ReminderWebhookCard.test.tsx`
-Expected: PASS (4 tests).
+Expected: PASS (5 tests).
 
 - [ ] **Step 5: Wire it into the detail page**
 
@@ -1677,7 +1714,11 @@ test('a webhook POST completes the reminder', async ({ page, context }) => {
   const url = await page.getByLabel('Webhook URL').inputValue();
   expect(url).toMatch(/\/api\/reminders\/hooks\/[A-Za-z0-9_-]{32}$/);
 
-  const res = await page.request.post(url, { data: { notes: 'from e2e' } });
+  // Post the PATH, resolved against Playwright's baseURL. A local .env APP_URL
+  // pointing at another host would otherwise send this off-box.
+  const res = await page.request.post(new URL(url, 'http://placeholder').pathname, {
+    data: { notes: 'from e2e' },
+  });
   expect(res.status()).toBe(200);
   expect(await res.json()).toMatchObject({ ok: true, completed: 1 });
 
@@ -1687,7 +1728,7 @@ test('a webhook POST completes the reminder', async ({ page, context }) => {
 });
 ```
 
-Verify the `resetAuth()` assumption by reading `tests/e2e/auth.ts`. If it doesn't clear users, find the test user by the email `signIn` uses.
+(`resetAuth()` truncates every table except migrations, categories and house_profile, so after `signIn` the only user is the signed-in one.)
 
 - [ ] **Step 2: Run it**
 
@@ -1778,6 +1819,23 @@ Then stop the dev server and `docker compose stop db meilisearch`.
 ```bash
 git add docs/README.md
 git commit -m "docs: reminder webhooks + Home Assistant example"
+git log --oneline -1
+```
+
+- [ ] **Step 4b: Refresh the reminder-detail visual baselines**
+
+`tests/e2e/_routes.ts` snapshots `reminder-detail`, and the new card (off state) makes that page taller. CI skips the visual suite, so a stale baseline fails nothing. It just rots. Regenerate it **only** through the dockerized harness: macOS-generated baselines diff on every later run.
+
+```bash
+pnpm test:visual:update
+git status --short tests/e2e/visual.spec.ts-snapshots/
+```
+
+Expected: exactly `reminder-detail-desktop-chromium-linux.png` and `reminder-detail-mobile-chromium-linux.png` changed. Open both and check the only difference is the new Webhook card. If any **other** baseline changed, don't commit it: investigate. Then:
+
+```bash
+git add tests/e2e/visual.spec.ts-snapshots/reminder-detail-*.png
+git commit -m "test(visual): refresh reminder-detail baselines for the webhook card"
 git log --oneline -1
 ```
 
