@@ -197,6 +197,36 @@ describe('ServiceRecordForm with TargetsPicker', () => {
     expect(action.mock.calls[0]?.[0]).toMatchObject({ targets: [{ partId: 'p1' }] });
   });
 
+  // Must be null, not undefined: Prisma's update ignores undefined, so a
+  // cleared cost would silently keep its old value.
+  it('submits null for a cleared cost', async () => {
+    const action = makeAction({ ok: true, data: { id: 'sr-1' } });
+    const user = userEvent.setup();
+    render(
+      <ServiceRecordForm
+        availableItems={availableItems}
+        availableSystems={availableSystems}
+        availableParts={availableParts}
+        vendors={[]}
+        defaultValues={{
+          id: 'sr-1',
+          selfPerformed: true,
+          performedOn: '2026-01-15',
+          summary: 'Annual tune-up',
+          cost: 120,
+        }}
+        action={action}
+        submitLabel="Save changes"
+      />,
+    );
+
+    await user.clear(screen.getByLabelText(/^Cost \(USD\)$/));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action.mock.calls[0]?.[0]).toMatchObject({ cost: null });
+  });
+
   it('offers parts in the picker and submits a newly-checked part target', async () => {
     const action = makeAction({ ok: true, data: { id: 'sr-new' } });
     const user = userEvent.setup();

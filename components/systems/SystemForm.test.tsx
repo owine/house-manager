@@ -117,6 +117,58 @@ describe('SystemForm', () => {
     expect(action.mock.calls[0]?.[0]).toMatchObject({ id: 'sys-1', name: 'HVAC v2' });
   });
 
+  // Edit forms must send null, not undefined, for a cleared date or number:
+  // the update action hands the payload to Prisma, which reads undefined as
+  // "leave this column alone", so the old value would silently survive.
+  it('submits null for a cleared install date and install cost', async () => {
+    const action = makeAction({ ok: true, data: { id: 'sys-1' } });
+    const user = userEvent.setup();
+    render(
+      <SystemForm
+        action={action}
+        submitLabel="Save changes"
+        defaultValues={{
+          id: 'sys-1',
+          name: 'HVAC',
+          installDate: new Date('2024-03-01T00:00:00Z'),
+          installCost: 4500,
+        }}
+      />,
+    );
+
+    await user.clear(screen.getByLabelText(/^Install date$/));
+    await user.clear(screen.getByLabelText(/^Install cost$/));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action.mock.calls[0]?.[0]).toMatchObject({ installDate: null, installCost: null });
+  });
+
+  it('resubmits an untouched install date and cost unchanged', async () => {
+    const action = makeAction({ ok: true, data: { id: 'sys-1' } });
+    const user = userEvent.setup();
+    render(
+      <SystemForm
+        action={action}
+        submitLabel="Save changes"
+        defaultValues={{
+          id: 'sys-1',
+          name: 'HVAC',
+          installDate: new Date('2024-03-01T00:00:00Z'),
+          installCost: 4500,
+        }}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
+    expect(action.mock.calls[0]?.[0]).toMatchObject({
+      installDate: new Date('2024-03-01T00:00:00Z'),
+      installCost: 4500,
+    });
+  });
+
   it('surfaces server formError on the form', async () => {
     const action = makeAction({ ok: false, formError: 'boom' });
     const user = userEvent.setup();
