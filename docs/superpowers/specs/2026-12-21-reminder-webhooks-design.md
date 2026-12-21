@@ -1,7 +1,15 @@
 # Reminder webhooks (inbound completion)
 
 **Date:** 2026-12-21
-**Status:** Implemented (branch feat/reminder-webhooks)
+**Status:** Implemented (#879). Amended: header form added (see below).
+
+> **Amendment (2026-12-21):** the token may also be sent as
+> `Authorization: Bearer <token>` to `POST /api/reminders/hooks`, which shares
+> one handler (`lib/reminders/webhook-handler.ts`) with the path form. Reason:
+> Home Assistant logs the full URL of a failed `rest_command` call, so a path
+> token lands in HA's log. A missing or malformed header is 401 with
+> `WWW-Authenticate: Bearer`; an unknown token stays 404, as in the path form.
+> The card's HA snippet now uses the header form.
 
 ## Problem
 

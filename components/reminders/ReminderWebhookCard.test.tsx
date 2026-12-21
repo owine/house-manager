@@ -159,7 +159,12 @@ describe('ReminderWebhookCard', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Enable webhook' }));
     const pre = await screen.findByText(/rest_command:/);
     expect(pre.textContent).toContain('complete_exercise_water_main_valve:');
-    expect(pre.textContent).toContain('!secret house_manager_exercise_water_main_valve');
+    expect(pre.textContent).toContain(
+      'authorization: !secret house_manager_exercise_water_main_valve',
+    );
+    expect(pre.textContent).toContain('house_manager_exercise_water_main_valve: "Bearer T"');
+    // The token rides in the header, never in the URL HA logs on failure.
+    expect(pre.textContent).toContain('url: https://hm.example/api/reminders/hooks\n');
     expect(pre.textContent).toContain(
       `payload: '{"notes": {{ (notes | default("")) | to_json }}}'`,
     );

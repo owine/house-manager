@@ -11,6 +11,7 @@ vi.mock('@/lib/embedding/enqueue', () => ({ enqueueEmbed: vi.fn(async () => {}) 
 
 let ctx: IntegrationContext;
 let POST: typeof import('@/app/api/reminders/hooks/[token]/route').POST;
+let POST_BEARER: typeof import('@/app/api/reminders/hooks/route').POST;
 let itemId: string;
 
 // 20:00 CDT Tue Jul 14 2026 (already Jul 15 in UTC).
@@ -20,6 +21,7 @@ const JUL_14 = new Date(Date.UTC(2026, 6, 14));
 beforeAll(async () => {
   ctx = await setupIntegration();
   POST = (await import('@/app/api/reminders/hooks/[token]/route')).POST;
+  POST_BEARER = (await import('@/app/api/reminders/hooks/route')).POST;
 }, 180_000);
 
 afterAll(async () => {
@@ -278,5 +280,67 @@ describe('POST /api/reminders/hooks/[token]', () => {
     });
     expect((await call(oldToken)).status).toBe(404);
     expect((await call(newToken)).status).toBe(200);
+  });
+});
+
+function callBearer(authorization: string | null, body?: string) {
+  const headers: Record<string, string> = {};
+  if (authorization !== null) headers.authorization = authorization;
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  return POST_BEARER(
+    new Request('http://test/api/reminders/hooks', { method: 'POST', headers, body }),
+  );
+}
+
+describe('POST /api/reminders/hooks (Authorization: Bearer)', () => {
+  it('completes like the path form, notes included', async () => {
+    const { token, reminderId } = await seed();
+    const res = await callBearer(`Bearer ${token}`, JSON.stringify({ notes: 'held 60 psi' }));
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, completed: 1, nextDueOn: '2026-08-13' });
+    const [completion] = await ctx.prisma.reminderCompletion.findMany({ where: { reminderId } });
+    expect(completion).toMatchObject({
+      completedById: 'u1',
+      notes: 'Completed via webhook — held 60 psi',
+    });
+    const hook = await ctx.prisma.reminderWebhook.findUniqueOrThrow({ where: { reminderId } });
+    expect(hook.lastUsedAt?.getTime()).toBe(EVENING_IN_CHICAGO.getTime());
+  });
+
+  it('accepts any scheme case and extra spaces (Headers trims the ends)', async () => {
+    const { token } = await seed();
+    expect((await callBearer(`bearer   ${token}  `)).status).toBe(200);
+  });
+
+  it.each([
+    ['no header', null],
+    ['an empty header', ''],
+    ['another scheme', 'Basic dXNlcjpwYXNz'],
+    ['a scheme with no token', 'Bearer'],
+    ['a token with a space in it', 'Bearer abc def'],
+  ])('401s %s, with a Bearer challenge, and writes nothing', async (_, authorization) => {
+    await seed();
+    const res = await callBearer(authorization);
+    expect(res.status).toBe(401);
+    expect(res.headers.get('www-authenticate')).toBe('Bearer');
+    expect(await res.json()).toEqual({ ok: false, error: 'Missing bearer token' });
+    expect(await ctx.prisma.reminderCompletion.count()).toBe(0);
+  });
+
+  it('404s a well-formed but unknown token, exactly like the path form', async () => {
+    await seed();
+    const res = await callBearer(`Bearer ${generateWebhookToken()}`);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ ok: false, error: 'Not found' });
+    expect(await ctx.prisma.reminderCompletion.count()).toBe(0);
+  });
+
+  it('shares the same-day idempotency with the path form', async () => {
+    const { token } = await seed();
+    expect((await call(token)).status).toBe(200);
+    expect(await (await callBearer(`Bearer ${token}`)).json()).toMatchObject({
+      ok: true,
+      alreadyCompleted: true,
+    });
   });
 });
