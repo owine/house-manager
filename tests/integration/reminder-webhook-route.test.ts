@@ -138,6 +138,23 @@ describe('POST /api/reminders/hooks/[token]', () => {
     expect(bAfter.nextDueOn.toISOString().slice(0, 10)).toBe('2026-08-13');
   });
 
+  it('413s on a declared Content-Length alone, before reading the body', async () => {
+    // The body is tiny: only the declared length can trip this, so a 413 here
+    // proves the early check refuses before reading (a string body sets no
+    // Content-Length, which is why the test above exercises only the read check).
+    const { token } = await seed();
+    const res = await POST(
+      new Request(`http://test/api/reminders/hooks/${token}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-length': String(20 * 1024) },
+        body: '{}',
+      }),
+      { params: Promise.resolve({ token }) },
+    );
+    expect(res.status).toBe(413);
+    expect(await ctx.prisma.reminderCompletion.count()).toBe(0);
+  });
+
   it('treats null notes as none', async () => {
     const { token, reminderId } = await seed();
     expect((await call(token, JSON.stringify({ notes: null }))).status).toBe(200);
