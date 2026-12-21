@@ -1,7 +1,7 @@
 # Reminder webhooks (inbound completion)
 
 **Date:** 2026-12-21
-**Status:** Approved design, pending implementation plan
+**Status:** Implemented (branch feat/reminder-webhooks)
 
 ## Problem
 
@@ -120,7 +120,8 @@ Public route (no session), gated by the token.
    `reminderWebhookBodySchema = z.object({ notes: z.string().max(2000).nullish() }).strict()`
    (`null` is treated as no notes: HA's `default("")` does not replace None, so an
    unavailable sensor would otherwise 400 and lose the completion).
-   Malformed JSON or schema failure → **400** `{ ok: false, error, formErrors, fieldErrors }`.
+   Malformed JSON or schema failure → **400** `{ ok: false, error, formErrors, fieldErrors }`;
+   every 400 carries all four keys (malformed JSON gives `formErrors: ['Invalid JSON']`, `fieldErrors: {}`).
    Empty body is accepted. Bodies over 16 KiB (checked via `content-length` and
    again on the read text, after the 404/409 checks) → **413**
    `{ ok: false, error: 'Payload too large' }`.
@@ -153,7 +154,9 @@ trigger is a single automation, so this is accepted rather than guarded. If it
 ever matters, the auto-complete tick's CAS pattern (`updateMany` where
 `lastCompletedOn` is unchanged) is the fix.
 
-`nextDueOn` in responses is serialized as `YYYY-MM-DD` (it is a calendar date).
+`nextDueOn` in responses is serialized as `YYYY-MM-DD` (it is a calendar date), or `null`
+for one-time reminders (the FAR_FUTURE sentinel is never exposed), in both the completed and
+the alreadyCompleted responses.
 
 Methods other than POST → Next's default 405.
 

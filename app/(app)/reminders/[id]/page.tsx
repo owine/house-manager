@@ -127,12 +127,14 @@ export default async function ReminderDetailPage({ params }: { params: Params })
       <div className="mt-6">
         <ReminderWebhookCard
           reminderId={r.id}
+          reminderTitle={r.title}
           appUrl={appUrl}
           onCreate={createReminderWebhook}
           onRevoke={revokeReminderWebhook}
           webhook={
             webhook
               ? {
+                  active: r.notifyUserIds.includes(webhook.createdById),
                   createdByName: webhook.createdBy.name ?? webhook.createdBy.email,
                   // Both are instants: render the house day, never formatCalendarDate.
                   createdLabel: formatHouseDay(webhook.createdAt, houseTimezone),

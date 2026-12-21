@@ -51,7 +51,12 @@ afterEach(() => {
 });
 
 async function seed(
-  opts: { kind?: 'REMINDER' | 'CHORE'; active?: boolean; targets?: boolean } = {},
+  opts: {
+    kind?: 'REMINDER' | 'CHORE';
+    active?: boolean;
+    targets?: boolean;
+    recurrence?: Record<string, unknown>;
+  } = {},
 ) {
   const token = generateWebhookToken();
   const r = await ctx.prisma.reminder.create({
@@ -59,7 +64,7 @@ async function seed(
       title: 'Exercise water main valve',
       kind: opts.kind ?? 'REMINDER',
       active: opts.active ?? true,
-      recurrence: { kind: 'interval', every: 30, unit: 'day' },
+      recurrence: opts.recurrence ?? { kind: 'interval', every: 30, unit: 'day' },
       notifyUserIds: ['u1'],
       ...(opts.targets === false ? {} : { targets: { create: [{ itemId, nextDueOn: JUL_14 }] } }),
       webhook: { create: { tokenHash: hashWebhookToken(token), createdById: 'u1' } },
@@ -229,9 +234,25 @@ describe('POST /api/reminders/hooks/[token]', () => {
     ).toBeNull();
   });
 
+  it('one-time reminders return nextDueOn null (no sentinel leak)', async () => {
+    const { token } = await seed({ recurrence: { kind: 'once' } });
+    const res = await call(token);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, completed: 1, nextDueOn: null });
+    const again = await call(token);
+    expect(await again.json()).toEqual({ ok: true, alreadyCompleted: true, nextDueOn: null });
+  });
+
   it('400s malformed JSON and unknown keys', async () => {
     const { token, reminderId } = await seed();
-    expect((await call(token, '{not json')).status).toBe(400);
+    const bad = await call(token, '{not json');
+    expect(bad.status).toBe(400);
+    expect(await bad.json()).toEqual({
+      ok: false,
+      error: 'Invalid JSON',
+      formErrors: ['Invalid JSON'],
+      fieldErrors: {},
+    });
     const res = await call(token, JSON.stringify({ status: 'failed' }));
     expect(res.status).toBe(400);
     expect((await res.json()).formErrors.length).toBeGreaterThan(0);

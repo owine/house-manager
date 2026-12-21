@@ -122,7 +122,7 @@ describe('getReminderWebhook', () => {
     expect(await queries.getReminderWebhook(reminderId)).toBeNull();
     await actions.createReminderWebhook({ reminderId });
     const w = await queries.getReminderWebhook(reminderId);
-    expect(w).toMatchObject({ lastUsedAt: null, createdBy: { name: 'U1' } });
+    expect(w).toMatchObject({ lastUsedAt: null, createdById: 'u1', createdBy: { name: 'U1' } });
     expect(w).not.toHaveProperty('tokenHash');
   });
 });

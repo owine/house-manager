@@ -200,6 +200,7 @@ export async function getReminderWebhook(reminderId: string) {
     select: {
       createdAt: true,
       lastUsedAt: true,
+      createdById: true,
       createdBy: { select: { name: true, email: true } },
     },
   });

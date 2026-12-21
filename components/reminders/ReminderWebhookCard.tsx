@@ -24,29 +24,50 @@ type WebhookMeta = {
   createdByName: string;
   createdLabel: string;
   lastUsedLabel: string | null;
+  /** False when the creator is no longer in notifyUserIds: the route 404s. */
+  active: boolean;
 };
 
 type Props = {
   reminderId: string;
+  reminderTitle: string;
   appUrl: string;
   webhook: WebhookMeta | null;
   onCreate: (input: unknown) => Promise<ActionResult<{ token: string }>>;
   onRevoke: (input: unknown) => Promise<ActionResult>;
 };
 
-function haSnippet(): string {
+function slugify(title: string): string {
+  return (
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '')
+      .slice(0, 40) || 'reminder'
+  );
+}
+
+function haSnippet(title: string): string {
+  const slug = slugify(title);
   return [
-    '# configuration.yaml (put the URL above in secrets.yaml as house_manager_webhook)',
+    `# configuration.yaml (put the URL above in secrets.yaml as house_manager_${slug})`,
     'rest_command:',
-    '  complete_reminder:',
-    '    url: !secret house_manager_webhook',
+    `  complete_${slug}:`,
+    `    url: !secret house_manager_${slug}`,
     '    method: POST',
     '    content_type: application/json',
     `    payload: '{"notes": {{ (notes | default("")) | to_json }}}'`,
   ].join('\n');
 }
 
-export function ReminderWebhookCard({ reminderId, appUrl, webhook, onCreate, onRevoke }: Props) {
+export function ReminderWebhookCard({
+  reminderId,
+  reminderTitle,
+  appUrl,
+  webhook,
+  onCreate,
+  onRevoke,
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [revealedToken, setRevealedToken] = useState<string | null>(null);
@@ -118,16 +139,24 @@ export function ReminderWebhookCard({ reminderId, appUrl, webhook, onCreate, onR
             <p className="text-muted-foreground">
               Copy it now: it won't be shown again. Anyone with this URL can complete this reminder.
             </p>
-            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">{haSnippet()}</pre>
+            <pre className="overflow-x-auto rounded-md bg-muted p-3 text-xs">
+              {haSnippet(reminderTitle)}
+            </pre>
           </div>
         )}
 
         {webhook ? (
           <>
-            <p className="text-muted-foreground">
-              Enabled by {webhook.createdByName} on {webhook.createdLabel} ·{' '}
-              {webhook.lastUsedLabel ? `last used ${webhook.lastUsedLabel}` : 'never used'}
-            </p>
+            {webhook.active ? (
+              <p className="text-muted-foreground">
+                Enabled by {webhook.createdByName} on {webhook.createdLabel} ·{' '}
+                {webhook.lastUsedLabel ? `last used ${webhook.lastUsedLabel}` : 'never used'}
+              </p>
+            ) : (
+              <p className="text-muted-foreground">
+                {`Inactive: ${webhook.createdByName} no longer owns this reminder, so calls return 404. Regenerate to re-enable.`}
+              </p>
+            )}
             <div className="flex gap-2">
               <ConfirmButton
                 label="Regenerate"

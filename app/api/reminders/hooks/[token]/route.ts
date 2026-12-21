@@ -14,7 +14,7 @@ import {
   revalidateReminderPaths,
   webhookCompletionNotes,
 } from '@/lib/reminders/complete';
-import { computeNextDueOn } from '@/lib/reminders/recurrence';
+import { computeNextDueOn, isSentinelDate } from '@/lib/reminders/recurrence';
 import { parseRecurrence, reminderWebhookBodySchema } from '@/lib/reminders/schema';
 import { hashWebhookToken } from '@/lib/reminders/webhook-token';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -32,6 +32,9 @@ const tooLarge = (reminderId: string) => {
 
 /** A calendar date as YYYY-MM-DD, read in UTC (never through a tz). */
 const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+/** One-time reminders carry the FAR_FUTURE sentinel: report no next due date. */
+const dueOrNull = (d: Date) => (isSentinelDate(d) ? null : isoDay(d));
 
 export async function POST(req: Request, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
@@ -94,7 +97,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
       body = JSON.parse(raw);
     } catch {
       log.warn({ reminderId: reminder.id }, 'reminder-webhook: invalid JSON');
-      return NextResponse.json({ ok: false, error: 'Invalid JSON' }, { status: 400 });
+      return NextResponse.json(
+        { ok: false, error: 'Invalid JSON', formErrors: ['Invalid JSON'], fieldErrors: {} },
+        { status: 400 },
+      );
     }
   }
   const parsed = reminderWebhookBodySchema.safeParse(body);
@@ -118,7 +124,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
     return NextResponse.json({
       ok: true,
       alreadyCompleted: true,
-      nextDueOn: isoDay(reminder.targets[0].nextDueOn),
+      nextDueOn: dueOrNull(reminder.targets[0].nextDueOn),
     });
   }
 
@@ -141,5 +147,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ token: 
   revalidateReminderPaths(reminder.targets, reminder.id);
 
   log.info({ reminderId: reminder.id, completed: pending.length }, 'reminder-webhook: completed');
-  return NextResponse.json({ ok: true, completed: pending.length, nextDueOn: isoDay(nextDueOn) });
+  return NextResponse.json({
+    ok: true,
+    completed: pending.length,
+    nextDueOn: dueOrNull(nextDueOn),
+  });
 }
