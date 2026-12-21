@@ -7,7 +7,7 @@
 # bump can no longer move the line underneath the runtime. The line itself now
 # moves through the :alpine preset's `alpine line` PR, together with the
 # runtime base. The runtime stage's line tripwire enforces the match.
-FROM node:26.15.0-alpine3.25@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS base
+FROM node:26.15.1-alpine3.25@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS base
 # Installed with npm, not corepack: Node 25 stopped bundling corepack, so on
 # the 26 image `corepack enable` is command-not-found (exit 127). This is the
 # repo's one deliberate npm call, and the pnpm-only rule does not cover it:
@@ -17,7 +17,7 @@ FROM node:26.15.0-alpine3.25@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280
 # Must match package.json "packageManager" exactly. On a mismatch pnpm does not
 # fail — it silently switches to the packageManager version, downloading it
 # mid-build, so this ARG would name a pnpm that never actually runs.
-ARG PNPM_VERSION=12.29.0
+ARG PNPM_VERSION=12.30.1
 RUN npm install --global pnpm@$PNPM_VERSION
 WORKDIR /app
 # Set here, not just in the runtime stage: `next build` runs in the build stage
