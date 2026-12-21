@@ -74,6 +74,14 @@ const ALLOWED: { file: string; kind: string; reason: string }[] = [
       'worker/jobs/classify-incoming-email.ts) enqueue the embed after the transaction commits',
   },
   {
+    file: 'lib/reminders/complete.ts',
+    kind: 'SERVICE_RECORD',
+    reason:
+      'shared transactional write (completeTargets); its only caller that passes a serviceRecord, ' +
+      'completeReminder in lib/reminders/actions.ts, enqueues after the transaction commits. ' +
+      'The webhook route never creates one',
+  },
+  {
     file: 'worker/jobs/thumbnail.ts',
     kind: 'ATTACHMENT',
     reason: 'only writes thumbnailPath; not in the attachment embed content',
