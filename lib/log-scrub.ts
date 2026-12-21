@@ -26,10 +26,11 @@ const PATTERNS: Array<readonly [RegExp, string]> = [
   [/\b(bearer|basic)\s+[A-Za-z0-9._~+/-]{8,}=*/gi, '$1 ***'],
   // Anthropic / OpenAI-style API keys (sk-…, sk-ant-…).
   [/\bsk-(?:ant-)?[A-Za-z0-9_-]{12,}/g, 'sk-***'],
-  // Capability tokens in the two public token-scoped routes. The path segment
-  // IS the credential (the calendar feed's icsToken, the inbound webhook's
-  // token), and request paths reach error reports via onRequestError.
-  [/(\/api\/(?:calendar|inbound-email)\/)[^\s/?#"']+/g, '$1***'],
+  // Capability tokens in the public token-scoped routes. The path segment
+  // IS the credential (the calendar feed's icsToken, the inbound email
+  // webhook's token, a reminder completion webhook's token), and request
+  // paths reach error reports via onRequestError.
+  [/(\/api\/(?:calendar|inbound-email|reminders\/hooks)\/)[^\s/?#"']+/g, '$1***'],
 ];
 
 /** Mask known secret patterns embedded anywhere in a string. */
