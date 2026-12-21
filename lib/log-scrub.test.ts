@@ -47,6 +47,17 @@ describe('scrubSecrets', () => {
     expect(scrubSecrets('/api/calendar/')).toBe('/api/calendar/');
   });
 
+  it('masks the capability token in the reminder webhook route', () => {
+    expect(scrubSecrets('POST /api/reminders/hooks/Abc_def-123456789012345678901234')).toBe(
+      'POST /api/reminders/hooks/***',
+    );
+    expect(scrubSecrets('https://hm.example/api/reminders/hooks/tok3n?x=1')).toBe(
+      'https://hm.example/api/reminders/hooks/***?x=1',
+    );
+    // Other /api/reminders paths are not credentials and stay readable.
+    expect(scrubSecrets('/api/reminders/other')).toBe('/api/reminders/other');
+  });
+
   it('leaves ordinary text untouched (no false positives)', () => {
     const text = 'pg_dump completed: 12 rows, 3.4 MB written to /backups/x.dump';
     expect(scrubSecrets(text)).toBe(text);

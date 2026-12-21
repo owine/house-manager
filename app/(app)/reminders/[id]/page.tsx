@@ -7,14 +7,17 @@ import { MarkCompleteButton } from '@/components/reminders/MarkCompleteButton';
 import type { ReminderTargetSummary } from '@/components/reminders/MarkCompleteDialog';
 import { ReminderOverflowMenu } from '@/components/reminders/ReminderOverflowMenu';
 import { ReminderStatusBadge } from '@/components/reminders/ReminderStatusBadge';
+import { ReminderWebhookCard } from '@/components/reminders/ReminderWebhookCard';
 import { TargetsChips } from '@/components/targets/TargetsChips';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireUser } from '@/lib/auth-guard';
-import { formatCalendarDate } from '@/lib/format/date';
+import { getEnv } from '@/lib/env';
+import { formatCalendarDate, formatHouseDay } from '@/lib/format/date';
 import { getHouseProfile } from '@/lib/house-profile/queries';
 import { Markdown } from '@/lib/markdown';
+import { createReminderWebhook, revokeReminderWebhook } from '@/lib/reminders/actions';
 import { describeRecurrence } from '@/lib/reminders/describe';
-import { getReminder } from '@/lib/reminders/queries';
+import { getReminder, getReminderWebhook } from '@/lib/reminders/queries';
 import { isSentinelDate, previewOccurrences } from '@/lib/reminders/recurrence';
 import { parseRecurrence } from '@/lib/reminders/schema';
 
@@ -33,6 +36,8 @@ export default async function ReminderDetailPage({ params }: { params: Params })
   const r = await getReminder(id);
   if (!r) notFound();
   const houseTimezone = (await getHouseProfile())?.timezone ?? 'UTC';
+  const webhook = await getReminderWebhook(r.id);
+  const appUrl = getEnv().APP_URL ?? '';
 
   const recurrence = parseRecurrence(r.recurrence);
   // A done one-time reminder carries the FAR_FUTURE sentinel: nothing is upcoming.
@@ -117,6 +122,29 @@ export default async function ReminderDetailPage({ params }: { params: Params })
             hasItem={r.targets.some((t) => t.itemId !== null)}
           />
         )}
+      </div>
+
+      <div className="mt-6">
+        <ReminderWebhookCard
+          reminderId={r.id}
+          reminderTitle={r.title}
+          appUrl={appUrl}
+          onCreate={createReminderWebhook}
+          onRevoke={revokeReminderWebhook}
+          webhook={
+            webhook
+              ? {
+                  active: r.notifyUserIds.includes(webhook.createdById),
+                  createdByName: webhook.createdBy.name ?? webhook.createdBy.email,
+                  // Both are instants: render the house day, never formatCalendarDate.
+                  createdLabel: formatHouseDay(webhook.createdAt, houseTimezone),
+                  lastUsedLabel: webhook.lastUsedAt
+                    ? formatHouseDay(webhook.lastUsedAt, houseTimezone)
+                    : null,
+                }
+              : null
+          }
+        />
       </div>
     </div>
   );

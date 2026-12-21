@@ -69,6 +69,14 @@ const ALLOWED: { file: string; kind: string; reason: string }[] = [
     reason: 'this IS the reindex job — it writes Meili directly, not via the enqueue path',
   },
   {
+    file: 'lib/reminders/complete.ts',
+    kind: 'service',
+    reason:
+      'shared transactional write (completeTargets); its only caller that passes a serviceRecord, ' +
+      'completeReminder in lib/reminders/actions.ts, enqueues after the transaction commits. ' +
+      'The webhook route never creates one',
+  },
+  {
     file: 'lib/systems/actions.ts',
     kind: 'item',
     reason: 'only mutates Item.systemId, which is not in the Item search doc',

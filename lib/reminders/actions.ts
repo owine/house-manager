@@ -1,5 +1,4 @@
 'use server';
-import { createId } from '@paralleldrive/cuid2';
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
@@ -10,13 +9,16 @@ import { enqueueSearchIndex } from '@/lib/search/client';
 import type { PartTargetInput } from '@/lib/targets/schema';
 import { startOfDayUtc } from '@/lib/time/tz';
 import { withWeeklyAnchor } from './anchor';
+import { completeTargets, revalidateReminderPaths } from './complete';
 import { computeNextDueOn } from './recurrence';
 import {
   completeReminderSchema,
   createReminderSchema,
   parseRecurrence,
+  reminderWebhookActionSchema,
   updateReminderSchema,
 } from './schema';
+import { generateWebhookToken, hashWebhookToken } from './webhook-token';
 
 // Composite where for ownership-gated reminder lookups. A reminder is "owned"
 // by every user listed in its notifyUserIds array; only those users may
@@ -24,20 +26,6 @@ import {
 // below — kept as a helper so the access predicate has one definition.
 function ownedReminderWhere(id: string, userId: string) {
   return { id, notifyUserIds: { has: userId } } as const;
-}
-
-function revalidateReminderPaths(
-  targets: { itemId: string | null; systemId: string | null; partId: string | null }[],
-  reminderId: string,
-) {
-  revalidatePath('/reminders');
-  revalidatePath(`/reminders/${reminderId}`);
-  revalidatePath('/dashboard');
-  for (const t of targets) {
-    if (t.itemId) revalidatePath(`/items/${t.itemId}`);
-    if (t.systemId) revalidatePath(`/systems/${t.systemId}`);
-    if (t.partId) revalidatePath(`/parts/${t.partId}`);
-  }
 }
 
 async function validateTargets(
@@ -475,70 +463,25 @@ export async function completeReminder(input: unknown): Promise<ActionResult<{ i
   const recurrence = parseRecurrence(reminder.recurrence);
   const nextDueOn = computeNextDueOn(recurrence, today);
 
-  const completionToServiceRecord = new Map<string, string>();
-
-  await prisma.$transaction(async (tx) => {
-    for (const tid of selectedIds) {
-      const target = targetById.get(tid);
-      if (!target) continue;
-
-      const completion = await tx.reminderCompletion.create({
-        data: {
-          id: createId(),
-          reminderId: id,
-          targetId: tid,
-          completedById: userId,
-          completedOn: now,
-          notes: notes || null,
-        },
-        select: { id: true },
-      });
-
-      await tx.reminderTarget.update({
-        where: { id: tid },
-        data: { lastCompletedOn: now, nextDueOn },
-      });
-
-      if (reminder.autoCreateServiceRecord && serviceRecord) {
-        // Mirror the target's parent (item, system or part) onto a fresh
-        // ServiceRecord + ServiceRecordTarget so the multi-target shape
-        // stays consistent post-Task-2. All three columns must be carried:
-        // service_record_targets_parent_xor requires exactly one non-NULL, so
-        // dropping partId makes the row all-NULL and throws inside the
-        // transaction on the "complete the filter reminder, log the swap" path.
-        const sr = await tx.serviceRecord.create({
-          data: {
-            // A calendar date, like every other performedOn. Written as an instant
-            // it filed an evening completion under TOMORROW -- and, because
-            // /service filters `performedOn: { lte: <UTC midnight> }`, silently
-            // excluded the record from a date range that should contain it.
-            performedOn: today,
-            summary: serviceRecord.summary,
-            notes: serviceRecord.notes || null,
-            cost: serviceRecord.cost,
-            vendorId: serviceRecord.vendorId ?? null,
-            targets: {
-              create: [
-                {
-                  itemId: target.itemId ?? null,
-                  systemId: target.systemId ?? null,
-                  partId: target.partId ?? null,
-                },
-              ],
-            },
-          },
-          select: { id: true },
-        });
-        await tx.reminderCompletion.update({
-          where: { id: completion.id },
-          data: { createdServiceRecordId: sr.id },
-        });
-        completionToServiceRecord.set(completion.id, sr.id);
-      }
-    }
+  const selectedTargets = selectedIds.flatMap((tid) => {
+    const t = targetById.get(tid);
+    return t ? [t] : [];
   });
 
-  for (const srId of completionToServiceRecord.values()) {
+  const { serviceRecordIds } = await prisma.$transaction((tx) =>
+    completeTargets(tx, {
+      reminderId: id,
+      targets: selectedTargets,
+      userId,
+      now,
+      today,
+      nextDueOn,
+      notes: notes || null,
+      serviceRecord: reminder.autoCreateServiceRecord ? serviceRecord : undefined,
+    }),
+  );
+
+  for (const srId of serviceRecordIds) {
     await enqueueSearchIndex('service', srId, 'upsert');
     await enqueueEmbed('SERVICE_RECORD', srId);
   }
@@ -546,4 +489,68 @@ export async function completeReminder(input: unknown): Promise<ActionResult<{ i
 
   revalidateReminderPaths(reminder.targets, id);
   return { ok: true, data: { id } };
+}
+
+/**
+ * Enable or regenerate a reminder's inbound completion webhook. Returns the
+ * plaintext token exactly once; only its sha256 is stored. Regenerating
+ * overwrites the hash (the old URL dies immediately) and re-attributes the
+ * webhook to the caller.
+ */
+export async function createReminderWebhook(
+  input: unknown,
+): Promise<ActionResult<{ token: string }>> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, formError: 'Unauthorized' };
+  const userId = session.user.id;
+
+  const parsed = reminderWebhookActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+    };
+  }
+  const { reminderId } = parsed.data;
+
+  const reminder = await prisma.reminder.findFirst({
+    where: ownedReminderWhere(reminderId, userId),
+    select: { id: true },
+  });
+  if (!reminder) return { ok: false, formError: 'Not found' };
+
+  const token = generateWebhookToken();
+  const tokenHash = hashWebhookToken(token);
+  await prisma.reminderWebhook.upsert({
+    where: { reminderId },
+    create: { reminderId, tokenHash, createdById: userId },
+    update: { tokenHash, createdById: userId, createdAt: new Date(), lastUsedAt: null },
+  });
+
+  revalidatePath(`/reminders/${reminderId}`);
+  return { ok: true, data: { token } };
+}
+
+export async function revokeReminderWebhook(input: unknown): Promise<ActionResult> {
+  const session = await auth();
+  if (!session?.user?.id) return { ok: false, formError: 'Unauthorized' };
+
+  const parsed = reminderWebhookActionSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      fieldErrors: parsed.error.flatten().fieldErrors as Record<string, string[]>,
+    };
+  }
+  const { reminderId } = parsed.data;
+
+  const reminder = await prisma.reminder.findFirst({
+    where: ownedReminderWhere(reminderId, session.user.id),
+    select: { id: true },
+  });
+  if (!reminder) return { ok: false, formError: 'Not found' };
+
+  await prisma.reminderWebhook.deleteMany({ where: { reminderId } });
+  revalidatePath(`/reminders/${reminderId}`);
+  return { ok: true, data: undefined };
 }

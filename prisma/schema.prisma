@@ -44,6 +44,7 @@ model User {
 
   pushSubscriptions PushSubscription[]
   reminderCompletions ReminderCompletion[]
+  reminderWebhooks ReminderWebhook[]
   notificationLogs NotificationLog[]
   digestLogs DigestLog[]
   aiSuggestionLogs AISuggestionLog[]
@@ -562,6 +563,7 @@ model Reminder {
   targets                 ReminderTarget[]
   completions             ReminderCompletion[]
   notificationLogs        NotificationLog[]
+  webhook                 ReminderWebhook?
 
   @@index([kind, active])
   @@map("reminders")
@@ -612,6 +614,26 @@ model ReminderCompletion {
   @@index([reminderId, completedOn])
   @@index([targetId, completedOn])
   @@map("reminder_completions")
+}
+
+// Inbound completion webhook: one optional capability URL per reminder.
+// Only sha256(token) is stored; the plaintext is shown once at creation.
+// Completions are attributed to createdById, and the route refuses the token
+// once that user is no longer in the reminder's notifyUserIds.
+model ReminderWebhook {
+  id          String    @id @default(cuid())
+  reminderId  String    @unique
+  tokenHash   String    @unique
+  createdById String
+  createdAt   DateTime  @default(now())
+  // An instant, NOT a calendar date: stays out of CALENDAR_DATE_FIELDS.
+  lastUsedAt  DateTime?
+
+  reminder    Reminder  @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  createdBy   User      @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([createdById])
+  @@map("reminder_webhooks")
 }
 
 model NotificationLog {

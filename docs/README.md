@@ -305,6 +305,45 @@ The shim renamed its binary to `tsc6` so it wouldn't fight a co-installed TS 7 o
 `experimental.useTypeScriptCli: false`; #388 removed both that flag and the aliases
 together.
 
+## Reminder webhooks
+
+Any reminder or chore can expose an inbound completion webhook: open the
+reminder, **Webhook → Enable webhook**, and copy the URL. It is shown once;
+only a hash is stored, so a lost URL means **Regenerate**.
+
+`POST <APP_URL>/api/reminders/hooks/<token>` with an optional JSON body
+`{"notes": "…"}` (`null` or empty means no notes; bodies over 16 KiB are
+rejected) completes every target as of today (house timezone), attributed to
+whoever enabled the webhook. A second call on the same house day is a no-op
+(`{"ok": true, "alreadyCompleted": true, "nextDueOn": …}`). Success is
+`{"ok": true, "completed": <n>, "nextDueOn": "YYYY-MM-DD" | null}`; `nextDueOn`
+is `null` for one-time reminders. Responses: 200, 400 (bad body), 404 (unknown or
+revoked token, or its creator no longer owns the reminder), 409 (reminder
+paused or has no targets), 413 (body over 16 KiB).
+
+Like the calendar feed URL, the token lives in the path, so reverse-proxy
+access logs record it (the app's own logs and Sentry mask it). If the person
+who enabled the webhook is later removed from the reminder's notify list, calls
+404 and the card shows an **Inactive** warning; Regenerate re-enables it.
+
+Home Assistant (the card generates names from the reminder title):
+
+```yaml
+# secrets.yaml
+house_manager_water_main: https://hm.example/api/reminders/hooks/<token>
+
+# configuration.yaml
+rest_command:
+  complete_water_main_valve:
+    url: !secret house_manager_water_main
+    method: POST
+    content_type: application/json
+    payload: '{"notes": {{ (notes | default("")) | to_json }}}'
+```
+
+Call it from the automation's success branch:
+`action: rest_command.complete_water_main_valve` with `data: { notes: "Closed in 11s" }`.
+
 ## Further docs
 
 - [`docs/TESTING.md`](TESTING.md) — test tiers, decision matrix, per-feature checklist, `@critical` policy, coverage floor.

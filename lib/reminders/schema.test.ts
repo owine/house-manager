@@ -3,6 +3,8 @@ import {
   createReminderSchema,
   parseRecurrence,
   recurrenceSchema,
+  reminderWebhookActionSchema,
+  reminderWebhookBodySchema,
   updateReminderSchema,
 } from './schema';
 
@@ -437,5 +439,34 @@ describe('parseRecurrence — legacy normalization', () => {
       last: false,
       activeMonths: [7],
     });
+  });
+});
+
+describe('reminderWebhookBodySchema', () => {
+  it('accepts an empty object', () => {
+    expect(reminderWebhookBodySchema.safeParse({}).success).toBe(true);
+  });
+  it('accepts null notes', () => {
+    expect(reminderWebhookBodySchema.safeParse({ notes: null }).success).toBe(true);
+  });
+  it('accepts notes', () => {
+    const r = reminderWebhookBodySchema.safeParse({ notes: 'Closed in 11s' });
+    expect(r.success && r.data.notes).toBe('Closed in 11s');
+  });
+  it('rejects notes over 2000 chars', () => {
+    expect(reminderWebhookBodySchema.safeParse({ notes: 'x'.repeat(2001) }).success).toBe(false);
+  });
+  it('rejects unknown keys (strict)', () => {
+    expect(reminderWebhookBodySchema.safeParse({ notes: 'a', status: 'failed' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('reminderWebhookActionSchema', () => {
+  it('requires a non-empty reminderId', () => {
+    expect(reminderWebhookActionSchema.safeParse({ reminderId: 'r1' }).success).toBe(true);
+    expect(reminderWebhookActionSchema.safeParse({ reminderId: '' }).success).toBe(false);
+    expect(reminderWebhookActionSchema.safeParse({}).success).toBe(false);
   });
 });

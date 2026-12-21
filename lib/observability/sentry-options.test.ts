@@ -60,6 +60,15 @@ describe('scrubEvent (beforeSend)', () => {
     expect(out.transaction).toBe('POST /api/inbound-email/***');
   });
 
+  it('masks the reminder webhook token in transaction and request_path', () => {
+    const out = scrubEvent({
+      transaction: 'POST /api/reminders/hooks/hookTok3nValue',
+      contexts: { nextjs: { request_path: '/api/reminders/hooks/hookTok3nValue' } },
+    });
+    expect(out.transaction).toBe('POST /api/reminders/hooks/***');
+    expect(out.contexts.nextjs.request_path).toBe('/api/reminders/hooks/***');
+  });
+
   // Inline browser code is attributed to the page URL, query included.
   // Mutation-checked: skipping stripFrameQueries fails this. The third frame is
   // what pins it: the free-text URL pass also strips the first frame's query,
