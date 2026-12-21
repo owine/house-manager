@@ -155,7 +155,9 @@ export function SystemForm({ defaultValues, action, submitLabel, redirectTo }: P
                   }
                   onChange={(e) => {
                     const v = e.target.value;
-                    field.onChange(v === '' ? undefined : v);
+                    // null, not undefined: the update action passes this to Prisma,
+                    // which skips undefined, so a cleared date would survive.
+                    field.onChange(v === '' ? null : v);
                   }}
                 />
               </FormControl>
@@ -183,7 +185,7 @@ export function SystemForm({ defaultValues, action, submitLabel, redirectTo }: P
                   value={typeof field.value === 'number' ? field.value : ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    field.onChange(v === '' ? undefined : Number(v));
+                    field.onChange(v === '' ? null : Number(v));
                   }}
                 />
               </FormControl>

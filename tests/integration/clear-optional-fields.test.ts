@@ -127,6 +127,24 @@ describe('updateSystem', () => {
   });
 });
 
+describe('updateSystem: install date and cost', () => {
+  it('clears both when sent as null (what the form sends for a cleared input)', async () => {
+    const s = await ctx.prisma.system.create({
+      data: { name: 'HVAC', installDate: new Date(Date.UTC(2024, 2, 1)), installCost: 4500 },
+    });
+    const r = await systems.updateSystem({
+      id: s.id,
+      name: 'HVAC',
+      installDate: null,
+      installCost: null,
+    });
+    expect(r).toEqual({ ok: true, data: { id: s.id } });
+    const after = await ctx.prisma.system.findUniqueOrThrow({ where: { id: s.id } });
+    expect(after.installDate).toBeNull();
+    expect(after.installCost).toBeNull();
+  });
+});
+
 describe('updateServiceRecord', () => {
   async function seed() {
     return ctx.prisma.serviceRecord.create({
@@ -150,6 +168,21 @@ describe('updateServiceRecord', () => {
     const after = await ctx.prisma.serviceRecord.findUniqueOrThrow({ where: { id: rec.id } });
     expect(after.notes).toBeNull();
     expect(after.summary).toBe('Mowed the lawn');
+  });
+
+  it('clears cost when sent as null, rather than coercing it to 0', async () => {
+    const rec = await ctx.prisma.serviceRecord.update({
+      where: { id: (await seed()).id },
+      data: { cost: 120 },
+    });
+    const r = await serviceRecords.updateServiceRecord({
+      id: rec.id,
+      summary: 'Mowed the lawn',
+      cost: null,
+    });
+    expect(r).toEqual({ ok: true, data: { id: rec.id } });
+    const after = await ctx.prisma.serviceRecord.findUniqueOrThrow({ where: { id: rec.id } });
+    expect(after.cost).toBeNull();
   });
 
   it('leaves notes untouched when the caller does not send them', async () => {

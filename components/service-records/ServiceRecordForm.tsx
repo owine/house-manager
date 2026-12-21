@@ -38,7 +38,8 @@ const formSchema = z.object({
   selfPerformed: z.boolean().default(false),
   vendorId: z.string().min(1).optional(),
   performedOn: z.coerce.date(),
-  cost: z.coerce.number().nonnegative().optional(),
+  // .nullable() outermost, so null is accepted before coercion can turn it into 0.
+  cost: z.coerce.number().nonnegative().optional().nullable(),
   summary: z.string().min(1, 'Summary is required').max(200),
   notes: z.string().max(20_000).optional(),
 });
@@ -287,7 +288,9 @@ export function ServiceRecordForm({
                   value={typeof field.value === 'number' ? field.value : ''}
                   onChange={(e) => {
                     const v = e.target.value;
-                    field.onChange(v === '' ? undefined : Number(v));
+                    // null, not undefined: Prisma's update skips undefined, so a
+                    // cleared cost would keep its old value.
+                    field.onChange(v === '' ? null : Number(v));
                   }}
                 />
               </FormControl>

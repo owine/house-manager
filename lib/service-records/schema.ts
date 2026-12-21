@@ -14,7 +14,9 @@ const baseServiceRecordSchema = z.object({
   vendorId: z.string().min(1).optional(),
   selfPerformed: z.boolean().default(false),
   performedOn: z.coerce.date(),
-  cost: z.coerce.number().nonnegative().optional(),
+  // null clears the column on update. .nullable() is outermost so null never
+  // reaches z.coerce.number(), which would turn it into 0.
+  cost: z.coerce.number().nonnegative().optional().nullable(),
   summary: z.string().min(1, 'Summary is required').max(200),
   notes: z.string().max(20_000).optional(),
 });
