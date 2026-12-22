@@ -2286,7 +2286,7 @@ If Chrome or Firefox shows a blank page, or Chrome's Download button does nothin
 - [ ] **Step 6 (USER, manual, pre-merge): See what the reverse proxy already sends**
 
 ```bash
-curl -sI https://housemanager.owine.net/api/health
+curl -sI https://housemanager.example.com/api/health
 ```
 
 Look for `strict-transport-security`, `x-frame-options`, `content-security-policy`, `x-content-type-options` or `referrer-policy` that the proxy **already** adds. If the proxy sets any of them, the app's value will be duplicated after deploy. A conflicting pair, such as `X-Frame-Options: SAMEORIGIN` plus `DENY`, is handled inconsistently by browsers. In that case drop that header from either the proxy or `next.config.ts` before merge. **If the proxy already sends `Strict-Transport-Security`, drop ours** (remove it from `SECURITY_HEADERS` in `next.config.ts` and from the e2e assertion), so the browser never sees two conflicting `max-age` values.

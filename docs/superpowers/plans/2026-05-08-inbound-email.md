@@ -676,6 +676,6 @@ After PR 2 ships, before turning the funnel on:
 2. ForwardEmail dashboard → My Account → Domains → Settings → "Webhook Signature Payload Verification Key" → set or rotate. Copy the value.
 3. Set in production env: `INBOUND_EMAIL_TOKEN=<the token>`, `INBOUND_EMAIL_HMAC_KEY=<the FE key>`. Restart the app.
 4. Add DNS TXT record:
-   `forward-email=inbox:https://housemanager.owine.net/api/inbound-email/<INBOUND_TOKEN>?raw=false`
+   `forward-email=inbox:https://housemanager.example.com/api/inbound-email/<INBOUND_TOKEN>?raw=false`
 5. Smoke test: send an email to `inbox@<userdomain>`. Watch app logs; expect `inbound-email` info log with the persisted id.
 6. After PR 3 ships, the row shows up in the Inbox UI. After PR 4 ships, classification metadata is set.
