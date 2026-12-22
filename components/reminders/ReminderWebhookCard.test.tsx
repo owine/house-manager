@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const activeWebhook = {
-  createdByName: 'Oliver',
+  createdByName: 'Casey',
   createdLabel: 'Dec 21, 2026',
   lastUsedLabel: null,
   active: true,
@@ -62,14 +62,14 @@ describe('ReminderWebhookCard', () => {
         {...base}
         onCreate={vi.fn()}
         webhook={{
-          createdByName: 'Oliver',
+          createdByName: 'Casey',
           createdLabel: 'Dec 21, 2026',
           lastUsedLabel: null,
           active: true,
         }}
       />,
     );
-    expect(screen.getByText(/Enabled by Oliver/)).toBeInTheDocument();
+    expect(screen.getByText(/Enabled by Casey/)).toBeInTheDocument();
     expect(screen.getByText(/never used/i)).toBeInTheDocument();
     expect(screen.queryByDisplayValue(/\/api\/reminders\/hooks\//)).not.toBeInTheDocument();
   });
@@ -80,7 +80,7 @@ describe('ReminderWebhookCard', () => {
         {...base}
         onCreate={vi.fn()}
         webhook={{
-          createdByName: 'Oliver',
+          createdByName: 'Casey',
           createdLabel: 'Dec 21, 2026',
           lastUsedLabel: 'Dec 22, 2026',
           active: true,
@@ -100,7 +100,7 @@ describe('ReminderWebhookCard', () => {
         {...base}
         onCreate={onCreate}
         webhook={{
-          createdByName: 'Oliver',
+          createdByName: 'Casey',
           createdLabel: 'Dec 21, 2026',
           lastUsedLabel: null,
           active: true,
@@ -129,7 +129,7 @@ describe('ReminderWebhookCard', () => {
         {...base}
         onCreate={vi.fn()}
         webhook={{
-          createdByName: 'Oliver',
+          createdByName: 'Casey',
           createdLabel: 'Dec 21, 2026',
           lastUsedLabel: null,
           active: false,
@@ -138,7 +138,7 @@ describe('ReminderWebhookCard', () => {
     );
     expect(
       screen.getByText(
-        'Inactive: Oliver no longer owns this reminder, so calls return 404. Regenerate to re-enable.',
+        'Inactive: Casey no longer owns this reminder, so calls return 404. Regenerate to re-enable.',
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/Enabled by/)).not.toBeInTheDocument();

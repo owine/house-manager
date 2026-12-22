@@ -226,7 +226,7 @@ ENV GIT_SHA=$GIT_SHA
 # applied at the manifest level by docker/metadata-action in CI).
 LABEL org.opencontainers.image.title="house-manager" \
       org.opencontainers.image.description="Self-hosted PWA for household record-keeping." \
-      org.opencontainers.image.authors="Oliver Wine <ow@mroliverwine.com>" \
+      org.opencontainers.image.authors="owine" \
       org.opencontainers.image.vendor="owine" \
       org.opencontainers.image.source="https://github.com/owine/house-manager" \
       org.opencontainers.image.documentation="https://github.com/owine/house-manager#readme" \

@@ -1327,10 +1327,10 @@ describe('ReminderWebhookCard', () => {
       <ReminderWebhookCard
         {...base}
         onCreate={vi.fn()}
-        webhook={{ createdByName: 'Oliver', createdLabel: 'Dec 21, 2026', lastUsedLabel: null }}
+        webhook={{ createdByName: 'Casey', createdLabel: 'Dec 21, 2026', lastUsedLabel: null }}
       />,
     );
-    expect(screen.getByText(/Enabled by Oliver/)).toBeInTheDocument();
+    expect(screen.getByText(/Enabled by Casey/)).toBeInTheDocument();
     expect(screen.getByText(/never used/i)).toBeInTheDocument();
     expect(screen.queryByDisplayValue(/\/api\/reminders\/hooks\//)).not.toBeInTheDocument();
   });
@@ -1340,7 +1340,7 @@ describe('ReminderWebhookCard', () => {
       <ReminderWebhookCard
         {...base}
         onCreate={vi.fn()}
-        webhook={{ createdByName: 'Oliver', createdLabel: 'Dec 21, 2026', lastUsedLabel: 'Dec 22, 2026' }}
+        webhook={{ createdByName: 'Casey', createdLabel: 'Dec 21, 2026', lastUsedLabel: 'Dec 22, 2026' }}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Revoke' }));
@@ -1355,7 +1355,7 @@ describe('ReminderWebhookCard', () => {
       <ReminderWebhookCard
         {...base}
         onCreate={onCreate}
-        webhook={{ createdByName: 'Oliver', createdLabel: 'Dec 21, 2026', lastUsedLabel: null }}
+        webhook={{ createdByName: 'Casey', createdLabel: 'Dec 21, 2026', lastUsedLabel: null }}
       />,
     );
     await userEvent.click(screen.getByRole('button', { name: 'Regenerate' }));

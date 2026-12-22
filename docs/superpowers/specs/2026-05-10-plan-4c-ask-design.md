@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-10
 **Status:** Approved — ready for implementation plan
-**Authors:** Oliver Wine (with Claude)
+**Authors:** owine (with Claude)
 **Parent spec:** `docs/superpowers/specs/2026-04-26-house-manager-design.md`
 **Builds on:** Plans 1, 2a, 2b, 2c, 3, 4a, 4ab, 4b, 5a, 5b — all shipped to main as of 2026-05-10. Plus Systems (PR #55) and Inbox (PRs #75–#78).
 

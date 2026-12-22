@@ -2,7 +2,7 @@
 
 **Date:** 2026-05-08
 **Status:** Draft for review
-**Authors:** Oliver Wine (with Claude)
+**Authors:** owine (with Claude)
 
 ## Overview
 
