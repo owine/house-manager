@@ -43,6 +43,9 @@ export const proposeChecklistResponseSchema = z.object({
     .min(1)
     .describe(`At most ${MAX_CHECKLIST_ITEMS} items`),
 });
+/** Same limit as `notes` in lib/service-records/schema.ts, where scope ends up. */
+export const MAX_SCOPE_CHARS = 20_000;
+
 // ─── Incoming-email extraction ──────────────────────────────────────────────
 //
 // Extracted structured data from a vendor invoice / work ticket / estimate
@@ -73,12 +76,14 @@ const incomingEmailExtractionSchema = z.object({
     .describe(
       'Date the work was performed, ISO format (YYYY-MM-DD). Look for explicit "service date", "visit date", "performed on" cues. NOT the email send date or invoice date. Null if not stated.',
     ),
+  // No `.max()`: the API does not enforce string lengths, and `messages.parse`
+  // would throw on a long invoice, losing the classification and every other
+  // field with it. `aiClassifyExtract` clips to MAX_SCOPE_CHARS instead.
   scope: z
     .string()
-    .max(2000)
     .nullable()
     .describe(
-      'Detailed description of the work performed and findings, formatted as markdown. Use **bold** for key components, bullet lists for multiple line items, and short paragraphs for narrative sections. Goes into the service-record `notes` field which renders markdown. Null only if the body has zero useful content.',
+      'Detailed description of the work performed and findings, formatted as markdown. Use **bold** for key components, bullet lists for multiple line items, and short paragraphs for narrative sections. Goes into the service-record `notes` field which renders markdown. Keep it under 2000 characters. Null only if the body has zero useful content.',
     ),
   rationale: z
     .string()

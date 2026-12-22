@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { shouldAutoStub, validateCandidateIds } from './ai-classify';
+import Anthropic from '@anthropic-ai/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import * as aiClient from '@/lib/ai/client';
+import { MAX_SCOPE_CHARS } from '@/lib/ai/schemas';
+import { createServiceRecordSchema } from '@/lib/service-records/schema';
+import { aiClassifyExtract, shouldAutoStub, validateCandidateIds } from './ai-classify';
 
 describe('validateCandidateIds', () => {
   const vendors = [{ id: 'v1', name: 'Acme' }];
@@ -68,5 +72,82 @@ describe('shouldAutoStub', () => {
   it('does not stub when the sender is not bound to the vendor, even with DMARC', () => {
     expect(shouldAutoStub({ ...base, kind: 'TICKET', senderBound: false })).toBe(false);
     expect(shouldAutoStub({ ...base, kind: 'INVOICE', senderBound: false })).toBe(false);
+  });
+});
+
+describe('aiClassifyExtract — long scope', () => {
+  // Real SDK over a fake transport: the failure this guards against is the
+  // SDK's own schema check throwing inside `messages.parse`.
+  async function classifyWithScope(scope: string | null) {
+    const output = {
+      kind: 'INVOICE',
+      vendorId: 'v1',
+      targetItemId: null,
+      targetSystemId: null,
+      confidence: 'high',
+      summary: 'Furnace tune-up',
+      cost: 180,
+      performedOn: '2026-07-14',
+      scope,
+      rationale: 'Clear invoice.',
+    };
+    const client = new Anthropic({
+      apiKey: 'test',
+      maxRetries: 0,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-haiku-5-5',
+            content: [{ type: 'text', text: JSON.stringify(output) }],
+            stop_reason: 'end_turn',
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    const spy = vi.spyOn(aiClient, 'getAnthropic').mockReturnValue(client);
+    try {
+      const { result } = await aiClassifyExtract({
+        fromAddress: 'a@b.example',
+        fromName: null,
+        subject: 's',
+        bodyText: 'b',
+        emailDate: new Date('2026-07-16T12:00:00Z'),
+        vendors: [],
+        items: [],
+        systems: [],
+        pdfs: [],
+      });
+      return result;
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  it('keeps a scope past the 2000 characters the model is asked for', async () => {
+    const scope = 'x'.repeat(5000);
+    expect(await classifyWithScope(scope)).toMatchObject({ kind: 'INVOICE', cost: 180, scope });
+  });
+
+  it('clips at the service-record notes limit', async () => {
+    const { scope } = await classifyWithScope('x'.repeat(25_000));
+    expect(scope).toHaveLength(MAX_SCOPE_CHARS);
+    // The promoted record has to stay saveable in the edit form.
+    const record = {
+      targets: [],
+      selfPerformed: true,
+      performedOn: '2026-07-14',
+      summary: 's',
+      notes: scope,
+    };
+    expect(createServiceRecordSchema.safeParse(record).success).toBe(true);
+  });
+
+  it('leaves a null scope null', async () => {
+    expect((await classifyWithScope(null)).scope).toBeNull();
   });
 });
