@@ -18,7 +18,7 @@ pnpm worker:dev           # worker (separate terminal; tsx, no build step)
 docker compose up -d db meilisearch   # prerequisite infra for dev/test
 
 pnpm verify               # lint + typecheck + test:unit — run before pushing
-pnpm lint                 # biome check . && lint:tokens && lint:knip
+pnpm lint                 # biome check . && lint:tokens && lint:worker-graph && lint:knip
 pnpm lint:fix             # biome autofix
 pnpm typecheck            # tsc --noEmit (TS 7)
 
@@ -243,7 +243,7 @@ producer and consumer (the orphan sweep is not — it calls no API). Voyage tran
 failures and timeouts are `VoyageRetryableError`, rethrown so pg-boss retries with backoff;
 `VoyageFatalError` is swallowed so it doesn't burn budget in a loop.
 
-**Frontend.** Pages are server components — zero of the 42 `page.tsx` files carry
+**Frontend.** Pages are server components — no `page.tsx` carries
 `'use client'`. Every page composes one of the shells in `app/(app)/_components/`:
 `PageHeader`, `ListPageShell`, `FormPageShell`, `DetailPageShell`, plus
 `components/EmptyState.tsx`. There is no generic DataTable — tables are per-domain
@@ -263,7 +263,7 @@ variant is redefined there to fire on `prefers-color-scheme` **or** `[data-theme
 ### TypeScript is one plain TS 7 entry
 
 ```jsonc
-"typescript": "7.0.2"   // the Go port; owns bin `tsc`, ships no JS API
+"typescript": "7.x.y"   // the Go port; owns bin `tsc`, ships no JS API
 ```
 
 It used to be two aliased entries (a TS 7 compiler plus a TS 6 JS-API shim) because
