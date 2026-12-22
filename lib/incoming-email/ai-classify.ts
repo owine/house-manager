@@ -10,6 +10,7 @@ import {
   type IncomingEmailClassifyExtract,
   incomingEmailClassifyExtractSchema,
   MAX_SCOPE_CHARS,
+  MAX_SUMMARY_CHARS,
 } from '@/lib/ai/schemas';
 import { classifyStopReason } from '@/lib/ai/suggest/_shared';
 import type { ClassifyEntity, ClassifyVendor } from '@/lib/incoming-email/classify';
@@ -142,7 +143,11 @@ export async function aiClassifyExtract(
     throw new Error(`Anthropic email classification unusable: ${reason}`);
   }
   return {
-    result: { ...result, scope: result.scope?.slice(0, MAX_SCOPE_CHARS) ?? null },
+    result: {
+      ...result,
+      summary: result.summary?.slice(0, MAX_SUMMARY_CHARS) ?? null,
+      scope: result.scope?.slice(0, MAX_SCOPE_CHARS) ?? null,
+    },
     usage: apiResult.usage,
   };
 }

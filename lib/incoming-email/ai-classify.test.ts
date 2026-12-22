@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import * as aiClient from '@/lib/ai/client';
-import { MAX_SCOPE_CHARS } from '@/lib/ai/schemas';
+import { MAX_SCOPE_CHARS, MAX_SUMMARY_CHARS } from '@/lib/ai/schemas';
 import { createServiceRecordSchema } from '@/lib/service-records/schema';
 import { aiClassifyExtract, shouldAutoStub, validateCandidateIds } from './ai-classify';
 
@@ -75,10 +75,14 @@ describe('shouldAutoStub', () => {
   });
 });
 
-describe('aiClassifyExtract — long scope', () => {
+describe('aiClassifyExtract — over-long fields', () => {
   // Real SDK over a fake transport: the failure this guards against is the
   // SDK's own schema check throwing inside `messages.parse`.
-  async function classifyWithScope(scope: string | null) {
+  async function classifyWith(overrides: {
+    summary?: string | null;
+    scope?: string | null;
+    rationale?: string;
+  }) {
     const output = {
       kind: 'INVOICE',
       vendorId: 'v1',
@@ -88,8 +92,9 @@ describe('aiClassifyExtract — long scope', () => {
       summary: 'Furnace tune-up',
       cost: 180,
       performedOn: '2026-07-14',
-      scope,
+      scope: 'Cleaned burners.',
       rationale: 'Clear invoice.',
+      ...overrides,
     };
     const client = new Anthropic({
       apiKey: 'test',
@@ -130,11 +135,11 @@ describe('aiClassifyExtract — long scope', () => {
 
   it('keeps a scope past the 2000 characters the model is asked for', async () => {
     const scope = 'x'.repeat(5000);
-    expect(await classifyWithScope(scope)).toMatchObject({ kind: 'INVOICE', cost: 180, scope });
+    expect(await classifyWith({ scope })).toMatchObject({ kind: 'INVOICE', cost: 180, scope });
   });
 
   it('clips at the service-record notes limit', async () => {
-    const { scope } = await classifyWithScope('x'.repeat(25_000));
+    const { scope } = await classifyWith({ scope: 'x'.repeat(25_000) });
     expect(scope).toHaveLength(MAX_SCOPE_CHARS);
     // The promoted record has to stay saveable in the edit form.
     const record = {
@@ -147,7 +152,22 @@ describe('aiClassifyExtract — long scope', () => {
     expect(createServiceRecordSchema.safeParse(record).success).toBe(true);
   });
 
-  it('leaves a null scope null', async () => {
-    expect((await classifyWithScope(null)).scope).toBeNull();
+  it('clips a long summary at the service-record summary limit', async () => {
+    const { summary } = await classifyWith({ summary: 'x'.repeat(300) });
+    expect(summary).toHaveLength(MAX_SUMMARY_CHARS);
+    const record = { targets: [], selfPerformed: true, performedOn: '2026-07-14', summary };
+    expect(createServiceRecordSchema.safeParse(record).success).toBe(true);
+  });
+
+  it('accepts a long rationale', async () => {
+    const rationale = 'x'.repeat(1500);
+    expect(await classifyWith({ rationale })).toMatchObject({ kind: 'INVOICE', rationale });
+  });
+
+  it('leaves null fields null', async () => {
+    expect(await classifyWith({ summary: null, scope: null })).toMatchObject({
+      summary: null,
+      scope: null,
+    });
   });
 });

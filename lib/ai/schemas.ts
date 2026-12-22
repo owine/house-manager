@@ -43,7 +43,10 @@ export const proposeChecklistResponseSchema = z.object({
     .min(1)
     .describe(`At most ${MAX_CHECKLIST_ITEMS} items`),
 });
-/** Same limit as `notes` in lib/service-records/schema.ts, where scope ends up. */
+
+// The `summary` and `notes` limits in lib/service-records/schema.ts, where the
+// extracted summary and scope end up.
+export const MAX_SUMMARY_CHARS = 200;
 export const MAX_SCOPE_CHARS = 20_000;
 
 // ─── Incoming-email extraction ──────────────────────────────────────────────
@@ -55,13 +58,17 @@ export const MAX_SCOPE_CHARS = 20_000;
 // "Create service record" from the inbox detail page. Not exported — only
 // reused below to compose `incomingEmailClassifyExtractSchema`'s shape; the
 // unified classify+extract schema is the public surface.
+//
+// No string here has a `.max()`: the API does not enforce lengths, and
+// `messages.parse` would throw on one long field, losing the classification and
+// every other field with it. Descriptions carry the target length, and
+// `aiClassifyExtract` clips what gets stored on a service record.
 const incomingEmailExtractionSchema = z.object({
   summary: z
     .string()
-    .max(120)
     .nullable()
     .describe(
-      'Short title for this service (e.g. "Spring HVAC tune-up", "Replace bathroom faucet"). Punchier than the email subject. Title-case, no trailing period, max ~10 words. Null only if the body has nothing to summarize.',
+      'Short title for this service (e.g. "Spring HVAC tune-up", "Replace bathroom faucet"). Punchier than the email subject. Title-case, no trailing period, max ~10 words and 120 characters. Null only if the body has nothing to summarize.',
     ),
   cost: z
     .number()
@@ -76,9 +83,6 @@ const incomingEmailExtractionSchema = z.object({
     .describe(
       'Date the work was performed, ISO format (YYYY-MM-DD). Look for explicit "service date", "visit date", "performed on" cues. NOT the email send date or invoice date. Null if not stated.',
     ),
-  // No `.max()`: the API does not enforce string lengths, and `messages.parse`
-  // would throw on a long invoice, losing the classification and every other
-  // field with it. `aiClassifyExtract` clips to MAX_SCOPE_CHARS instead.
   scope: z
     .string()
     .nullable()
@@ -87,7 +91,6 @@ const incomingEmailExtractionSchema = z.object({
     ),
   rationale: z
     .string()
-    .max(1000)
     .describe('One or two sentences explaining how confident the extraction is and any caveats.'),
 });
 
