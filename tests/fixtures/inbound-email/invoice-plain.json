@@ -8,8 +8,8 @@
     "value": [{ "address": "inbox@housemanager.owine.net" }]
   },
   "date": "2026-05-08T10:15:00Z",
-  "text": "Hi Oliver,\n\nAttached is invoice #4827 for the spring tune-up. Amount due: $185.00. Payment is due by 2026-06-08.\n\nThanks,\nAcme HVAC",
-  "html": "<p>Hi Oliver,</p><p>Attached is invoice #4827 for the spring tune-up. Amount due: $185.00.</p>",
+  "text": "Hi Casey,\n\nAttached is invoice #4827 for the spring tune-up. Amount due: $185.00. Payment is due by 2026-06-08.\n\nThanks,\nAcme HVAC",
+  "html": "<p>Hi Casey,</p><p>Attached is invoice #4827 for the spring tune-up. Amount due: $185.00.</p>",
   "headers": {
     "message-id": "<inv-001@acme.example>",
     "from": "Acme HVAC Billing <billing@acme.example>"

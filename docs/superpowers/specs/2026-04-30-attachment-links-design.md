@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-30
 **Status:** Draft for review
-**Authors:** Oliver Wine (with Claude)
+**Authors:** owine (with Claude)
 **Parent spec:** `docs/superpowers/specs/2026-04-30-plan-2b-attachments-design.md`
 **Builds on:** Plan 2b (attachments) shipped 2026-04-30
 

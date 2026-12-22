@@ -2,7 +2,7 @@
 
 **Date:** 2026-04-30
 **Status:** Draft for review
-**Authors:** Oliver Wine (with Claude)
+**Authors:** owine (with Claude)
 **Parent spec:** `docs/superpowers/specs/2026-04-26-house-manager-design.md`
 **Builds on:** Plan 2a (CRUD) shipped 2026-04-29
 

@@ -159,7 +159,7 @@ Add to your local `.env`:
 ```
 WEB_PUSH_VAPID_PUBLIC_KEY=<public-key-from-step-2>
 WEB_PUSH_VAPID_PRIVATE_KEY=<private-key-from-step-2>
-WEB_PUSH_CONTACT_EMAIL=mailto:ow@mroliverwine.com
+WEB_PUSH_CONTACT_EMAIL=mailto:admin@example.com
 FORWARDEMAIL_API_KEY=<paste from ForwardEmail dashboard>
 FORWARDEMAIL_FROM_ADDRESS=House Manager <reminders@example.com>
 ```
