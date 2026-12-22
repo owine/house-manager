@@ -83,7 +83,7 @@ docker inspect <worker-container> --format '{{json .Mounts}}' | jq
 
 ### Postgres
 
-`tests/integration/pg-dump-restore.test.ts` runs a real dump through these same `pg_restore` flags into a fresh Postgres 18 on every CI run. It checks that every row, CHECK constraint and index (including the hand-written ones) comes back. The steps below only wrap that in `docker`.
+`tests/integration/pg-dump-restore.test.ts` runs a real dump through these same `pg_restore` flags into a fresh Postgres 19 database on every CI run. It checks that every row, CHECK constraint and index (including the hand-written ones) comes back. The steps below only wrap that in `docker`.
 
 Every command uses plain `docker`, never `docker compose run`. So nothing re-reads the compose file, no secrets are needed on the command line (don't source the production env file), and nothing starts a dependency behind your back. Variables inside **single quotes** are expanded by the shell **inside the container**, where the Postgres image sets `POSTGRES_USER` and `POSTGRES_DB`. The host shell only expands `$DB`, `$WEB`, `$WORKER` and `$DUMP`.
 

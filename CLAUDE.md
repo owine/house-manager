@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 House Manager — a self-hosted home information manager. Next.js 16 (App Router, RSC) +
-Prisma 7 / Postgres 18 + pgvector, Meilisearch, and a pg-boss worker.
+Prisma 7 / Postgres 19 + pgvector, Meilisearch, and a pg-boss worker.
 
 Full docs live in [`docs/README.md`](docs/README.md) (stack, env vars, production),
 [`docs/TESTING.md`](docs/TESTING.md), [`docs/observability.md`](docs/observability.md),
@@ -263,26 +263,31 @@ variant is redefined there to fire on `prefers-color-scheme` **or** `[data-theme
 ### TypeScript is one plain TS 7 entry
 
 ```jsonc
-"typescript": "7.x.y"   // the Go port; owns bin `tsc`, ships no JS API
+"typescript": "7.x.y"   // the Go port; owns bin `tsc`; no TS 6-compatible JS API
 ```
 
-It used to be two aliased entries (a TS 7 compiler plus a TS 6 JS-API shim) because
-Next 16.2 and earlier loaded `next.config.ts` through the JS API that TS 7 doesn't ship.
-Next 16.3 removed that need and #388 collapsed it. The history, the four packages once
-believed to need the JS API, and the 16.3 failure mode are all written up in
+**"No TS 6-compatible API" is not "no API".** Since 7.1 the package exports a new
+JavaScript API (`typescript/sync`, `typescript/async`, `typescript/ast`, …), but
+`import ts from 'typescript'` yields only `version` and `versionMajorMinor`: no
+`ts.createProgram`, and no `lib/typescript.js`. Code written for the TS 6 API needs
+porting, not a new import path. Nothing first-party imports either API.
+
+History: until Next 16.3 this was two aliased entries (a TS 7 compiler plus a TS 6
+JS-API shim), because Next loaded `next.config.ts` through the TS 6 API. Issue #388
+collapsed them. That history, the packages once believed to need the TS 6 API, and what
+the new API offers are in
 [`docs/README.md` § TypeScript toolchain](docs/README.md#typescript-toolchain) — read that
 before changing anything here.
 
-Two rules survive the collapse:
+Two rules:
 
-- **Don't set `experimental.useTypeScriptCli: false` while on TS 7.** It was the interim
-  fix in #387 and was removed alongside the aliases; the two are a matched pair. That
-  combination is the one that hard-fails, because Next then wants a compiler API TS 7
-  does not ship (`next build` exits: *"TypeScript 7.x does not provide the compiler API
-  required by Next.js"*).
-- **If something ever needs the TS 6 JS API again, re-add the shim under its own alias**
-  rather than downgrading the `typescript` entry. No first-party code imports that API
-  today.
+- **Don't set `experimental.useTypeScriptCli: false` while on TS 7.** Next then looks for
+  the TS 6 API at `typescript/lib/typescript.js`, which TS 7 doesn't ship; the new API
+  doesn't satisfy it. `next build` exits 1 (*"TypeScript 7.x.y does not provide the
+  compiler API required by Next.js"*), and `next dev` logs the same error as an unhandled
+  rejection after printing "Ready".
+- **If something needs the TS 6 JS API, add the shim under its own alias**
+  (`@typescript/typescript6`) rather than downgrading the `typescript` entry.
 
 ### `.env` is loaded per entry point, never globally
 

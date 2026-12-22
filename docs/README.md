@@ -6,7 +6,7 @@ Self-hosted home information manager. See `superpowers/specs/2026-04-26-house-ma
 
 - Next.js 16 (App Router, RSC) + TypeScript 7 (strict) — see [TypeScript toolchain](#typescript-toolchain)
 - Auth.js v5 with Authelia OIDC (database session strategy via Prisma adapter)
-- Prisma 7 + Postgres 16 + pgvector
+- Prisma 7 + Postgres 19 + pgvector
 - Meilisearch 1.42 (unified `house` index across items, vendors, notes, services, reminders, attachments)
 - pg-boss 12 worker (reminders tick, notify, search-index sync, thumbnails)
 - Biome 2 (lint + format), Vitest 4 (unit + integration via Testcontainers), Playwright (E2E with mock OIDC)
@@ -236,13 +236,72 @@ You don't pass these at runtime — they're baked into the image at build time.
 `package.json` carries a single, plain TypeScript entry:
 
 ```jsonc
-"typescript": "7.0.2"   // the Go port; owns bin `tsc`
+"typescript": "7.x.y"   // the Go port; owns bin `tsc`. Exact version: package.json
 ```
 
-`pnpm typecheck` (`tsc --noEmit`) is the only `tsc` invocation, and no first-party code
-imports the `typescript` JS API.
+`tsc` runs in two places: `pnpm typecheck` (`tsc --noEmit`), and `next build`, which spawns
+the same binary. No first-party code imports a TypeScript JS API, old or new.
 
-### Why this used to be two aliased entries
+### What JS API TypeScript 7 has
+
+TypeScript 7.0 shipped no JavaScript API. 7.1 added one, but it is **not** the TS 6 API:
+
+| | TS 6 | TS 7.1 and later |
+|---|---|---|
+| Import | `import ts from 'typescript'` | `typescript/sync` or `typescript/async` (compiler client), `typescript/ast`, `typescript/fs`, and others |
+| Bare `typescript` import | the whole API | only `version` and `versionMajorMinor` |
+| `lib/typescript.js` | present | absent |
+| Where the compiler runs | in your Node process | in a native Go process; most calls cross a process boundary |
+| Entry point | `ts.createProgram(...)` | `new API()`, then `api.createProgram(...)` or `api.createSnapshot(...)` |
+| Cleanup | garbage collector | explicit: `using`, `api.close()`, `program.dispose()` |
+
+Many names carry over, but signatures differ and some TS 6 APIs are deliberately omitted
+(`BuilderProgram`, for one), so moving a tool across is a port.
+
+**Is it stable?** The 7.1 release is, and its
+[announcement](https://devblogs.microsoft.com/typescript/announcing-typescript-7-1/) marks
+only `typescript/wasm` as experimental. It makes no compatibility promise for the API
+itself. The closest thing is the team's plan from the 7.1 beta
+([microsoft/TypeScript#64709](https://github.com/microsoft/TypeScript/issues/64709)): keep
+API changes backward compatible through 7.x for users of the supplied client, with watch,
+incremental and solution-builder APIs not yet stable. As of 2026-12-22 the full API guide
+is still an open PR
+([microsoft/TypeScript#65981](https://github.com/microsoft/TypeScript/pull/65981)).
+
+### Don't set `experimental.useTypeScriptCli: false`
+
+The flag defaults to `true`. Setting it to `false` makes Next load the TS 6 API from
+`typescript/lib/typescript.js`. Next looks for that file, not for the new exports, so the API
+added in 7.1 doesn't help. Tested 2026-12-22 on Next 16.5 with TypeScript 7.1:
+
+- `next build` compiles, then exits 1 at "Running TypeScript":
+
+  ```
+  TypeScript <version> does not provide the compiler API required by Next.js. Set experimental.useTypeScriptCli back to true in your Next.js config to use the TypeScript CLI, or install TypeScript 6 instead.
+  ```
+
+- `next dev` prints "Ready", then logs the same message as an unhandled rejection. The
+  process stays up, so the log is the only sign.
+
+Next's own docs still say TypeScript 7's JavaScript API is "unavailable". Read that as the
+TS 6 API.
+
+### If a dependency needs the TS 6 API
+
+Nothing installed does. Every package once named as a consumer, re-checked 2026-12-22:
+
+| Claimed consumer | Reality |
+|---|---|
+| Next.js | runs the `tsc` CLI, and loads `next.config.ts` through SWC (or Node's type-stripping, when enabled) |
+| Prisma | `typescript` is an *optional* peer; the CLI imports it only to read `version`, and tolerates its absence |
+| `@auth/prisma-adapter` | declares no `typescript` dependency or peer |
+| shadcn | uses `ts-morph` → `@ts-morph/common`, which bundles its own TypeScript 6 |
+
+If one ever does, add the shim under its own alias
+(`"@typescript/typescript6": "npm:@typescript/typescript6@6.x.y"`) rather than downgrading the
+`typescript` entry.
+
+### History: why this used to be two aliased entries
 
 Until Next 16.3 the repo installed TypeScript 6 and 7 side by side:
 
@@ -251,8 +310,8 @@ Until Next 16.3 the repo installed TypeScript 6 and 7 side by side:
 "typescript": "npm:@typescript/typescript6@6.0.2",  // shim re-exporting the TS 6 JS API
 ```
 
-TypeScript 7 is the Go rewrite and ships **no JavaScript API**. Next.js 16.2 and earlier
-loaded `next.config.ts` through that API, so a plain bump to `typescript@7` built fine
+TypeScript 7.0, the Go rewrite, shipped no JavaScript API at all. Next.js 16.2 and earlier
+loaded `next.config.ts` through the TS 6 API, so a plain bump to `typescript@7` built fine
 locally but killed the dev server (`"It looks like you're trying to use TypeScript but do
 not have the required package(s) installed"`) and timed out the Playwright `webServer`.
 See PR #281 for the failure and #290 for the split.
@@ -260,35 +319,20 @@ See PR #281 for the failure and #290 for the split.
 The split bought back the speed (`pnpm typecheck` 7.78s → 1.29s) by letting `tsc` resolve
 to TS 7 while `import ... from 'typescript'` still resolved to a TS 6 API.
 
-### What changed in Next 16.3
+### History: what changed in Next 16.3
 
 Next added `experimental.useTypeScriptCli` (vercel/next.js#95639) specifically to support
-TypeScript 7 while its JS API is unavailable, and made it the default in #96497. Two
+TypeScript 7, which had no JS API at the time, and made it the default in #96497. Two
 consequences:
 
 - `next build` runs the project-local `tsc` **binary** instead of loading the JS API. The
   old caveat that `next build` re-typechecked against TS 6 (~13s) no longer applies — the
   whole toolchain is now TS 7.
-- `next.config.ts` is transpiled via Node native type-stripping with an SWC fallback, not
-  the TS API.
+- `next.config.ts` is no longer loaded through the TS API.
 
-That removed the last reason for the split, and #388 collapsed it. Before doing so, every
-package previously named as a JS-API consumer was re-checked:
+That removed the last reason for the split, and issue #388 (PR #391) collapsed it.
 
-| Claimed consumer | Reality |
-|---|---|
-| Next.js | `tsc` CLI + SWC/native type-stripping as of 16.3 |
-| Prisma | `typescript` is an *optional* peer; `prisma generate` runs fine on TS 7 |
-| `@auth/prisma-adapter` | declares no `typescript` dependency or peer at all |
-| shadcn | uses `ts-morph` → `@ts-morph/common`, which bundles its own TypeScript |
-
-If a future dependency genuinely needs the TS 6 JS API, re-add the shim under an alias
-(`"@typescript/typescript6": "npm:@typescript/typescript6@6.x"`) rather than downgrading
-the `typescript` entry — and note that pinning `typescript` back to 6 while leaving
-Next's `useTypeScriptCli` at its default is fine, but setting that flag to `false` while
-on TS 7 hard-fails the build.
-
-### Reading an old CI failure
+### History: reading an old CI failure
 
 Between Next 16.3 landing and PR #387, CI failed with the *same* missing-package error and
 120s `webServer` timeout as the #281 breakage — but no alias had been collapsed. Two
@@ -296,14 +340,14 @@ different causes, one symptom:
 
 | Cause | Tell |
 |---|---|
-| aliases collapsed on Next ≤16.2 (#281) | `typescript` resolves to TS 7; Next wants the JS API |
+| aliases collapsed on Next ≤16.2 (#281) | `typescript` resolves to TS 7; Next wants the TS 6 JS API |
 | Next 16.3 default vs. the shim (#387) | aliases intact; Next probes `typescript/bin/tsc`, the shim ships `bin/tsc6` |
 
 The shim renamed its binary to `tsc6` so it wouldn't fight a co-installed TS 7 over
 `.bin/tsc` — which is exactly what made it invisible to 16.3's CLI probe. A real
 `typescript@6` would have been unaffected. #387 held the line with
-`experimental.useTypeScriptCli: false`; #388 removed both that flag and the aliases
-together.
+`experimental.useTypeScriptCli: false`; issue #388 (PR #391) removed both that flag and the
+aliases together.
 
 ## Reminder webhooks
 
