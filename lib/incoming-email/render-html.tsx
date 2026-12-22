@@ -15,7 +15,7 @@
  * `loading="lazy"` + `referrerpolicy="no-referrer"` to every <img> so that
  * (a) images don't fetch until the user scrolls them into view, reducing
  * incidental tracking-pixel hits, and (b) the vendor doesn't get the
- * `housemanager.owine.net/inbox/...` URL leaked via Referer.
+ * `housemanager.example.com/inbox/...` URL leaked via Referer.
  */
 import type { Element, Root } from 'hast';
 import { fromHtml } from 'hast-util-from-html';

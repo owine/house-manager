@@ -42,7 +42,7 @@ This is an additive feature: no existing entity is reshaped, no existing flow re
 ForwardEmail uses [`mailparser.simpleParser`](https://nodemailer.com/extras/mailparser/) to render messages into JSON, then POSTs that JSON to the configured URL. Routing is configured via DNS:
 
 ```
-TXT @  3600  forward-email=inbox:https://housemanager.owine.net/api/inbound-email/<INBOUND_TOKEN>
+TXT @  3600  forward-email=inbox:https://housemanager.example.com/api/inbound-email/<INBOUND_TOKEN>
 ```
 
 Relevant payload fields the app will consume (mailparser shape, abbreviated):

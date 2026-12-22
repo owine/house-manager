@@ -5,7 +5,7 @@
     "value": [{ "address": "billing@acme.example", "name": "Acme HVAC Billing" }]
   },
   "to": {
-    "value": [{ "address": "inbox@housemanager.owine.net" }]
+    "value": [{ "address": "inbox@housemanager.example.com" }]
   },
   "date": "2026-05-08T10:15:00Z",
   "text": "Hi Casey,\n\nAttached is invoice #4827 for the spring tune-up. Amount due: $185.00. Payment is due by 2026-06-08.\n\nThanks,\nAcme HVAC",
@@ -48,5 +48,5 @@
     "rr": "v=DMARC1; p=reject",
     "info": "dmarc=pass (p=REJECT) header.from=acme.example"
   },
-  "session": { "recipient": "inbox@housemanager.owine.net" }
+  "session": { "recipient": "inbox@housemanager.example.com" }
 }
