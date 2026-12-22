@@ -43,6 +43,12 @@ export const proposeChecklistResponseSchema = z.object({
     .min(1)
     .describe(`At most ${MAX_CHECKLIST_ITEMS} items`),
 });
+
+// The `summary` and `notes` limits in lib/service-records/schema.ts, where the
+// extracted summary and scope end up.
+export const MAX_SUMMARY_CHARS = 200;
+export const MAX_SCOPE_CHARS = 20_000;
+
 // ─── Incoming-email extraction ──────────────────────────────────────────────
 //
 // Extracted structured data from a vendor invoice / work ticket / estimate
@@ -52,13 +58,17 @@ export const proposeChecklistResponseSchema = z.object({
 // "Create service record" from the inbox detail page. Not exported — only
 // reused below to compose `incomingEmailClassifyExtractSchema`'s shape; the
 // unified classify+extract schema is the public surface.
+//
+// No string here has a `.max()`: the API does not enforce lengths, and
+// `messages.parse` would throw on one long field, losing the classification and
+// every other field with it. Descriptions carry the target length, and
+// `aiClassifyExtract` clips what gets stored on a service record.
 const incomingEmailExtractionSchema = z.object({
   summary: z
     .string()
-    .max(120)
     .nullable()
     .describe(
-      'Short title for this service (e.g. "Spring HVAC tune-up", "Replace bathroom faucet"). Punchier than the email subject. Title-case, no trailing period, max ~10 words. Null only if the body has nothing to summarize.',
+      'Short title for this service (e.g. "Spring HVAC tune-up", "Replace bathroom faucet"). Punchier than the email subject. Title-case, no trailing period, max ~10 words and 120 characters. Null only if the body has nothing to summarize.',
     ),
   cost: z
     .number()
@@ -75,14 +85,12 @@ const incomingEmailExtractionSchema = z.object({
     ),
   scope: z
     .string()
-    .max(2000)
     .nullable()
     .describe(
-      'Detailed description of the work performed and findings, formatted as markdown. Use **bold** for key components, bullet lists for multiple line items, and short paragraphs for narrative sections. Goes into the service-record `notes` field which renders markdown. Null only if the body has zero useful content.',
+      'Detailed description of the work performed and findings, formatted as markdown. Use **bold** for key components, bullet lists for multiple line items, and short paragraphs for narrative sections. Goes into the service-record `notes` field which renders markdown. Keep it under 2000 characters. Null only if the body has zero useful content.',
     ),
   rationale: z
     .string()
-    .max(1000)
     .describe('One or two sentences explaining how confident the extraction is and any caveats.'),
 });
 
