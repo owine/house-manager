@@ -8,7 +8,7 @@ The app has four test surfaces — **unit**, **integration**, **e2e**, and **smo
 |---|---|---|---|
 | PR gate (CI) | (automatic on push / PR) | lint, typecheck, migrate-check, GitGuardian (App check, PRs only), **unit**, **integration**, and **e2e `@critical` only** | Every push and PR. Heavy jobs skip on docs-only changes (see CI tiers below). |
 | Pre-merge (local) | `pnpm test:local` | unit → integration → **full** e2e → coverage check | Before opening a PR / before merge. The umbrella command. |
-| Smoke (opt-in) | `pnpm test:smoke` | Live external-API contract checks — Anthropic (suggest) and Voyage (embeddings) | Manually, when touching AI prompt/response or embedding code, or verifying the live contract. Needs a real `ANTHROPIC_API_KEY` / `VOYAGE_API_KEY`; each file self-skips without one. Never in PR CI. |
+| Smoke (opt-in) | `pnpm test:smoke` | Live external-API contract checks — Anthropic (suggestions, chat, parts extraction, email classify) and Voyage (embeddings) | Manually, when touching AI prompt/response or embedding code, or verifying the live contract. Needs a real `ANTHROPIC_API_KEY` / `VOYAGE_API_KEY`; each file self-skips without one. Never in PR CI. |
 
 `pnpm test:local` is the single command to run before merge — it chains `test:unit && test:integration && test:e2e:local && test:coverage:check`. CI runs only the cheap subset (e2e is restricted to `@critical`), so the full e2e suite and the coverage floor are your responsibility locally.
 
