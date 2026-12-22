@@ -2,7 +2,7 @@
   "id": "msg_test_service_record_xor",
   "type": "message",
   "role": "assistant",
-  "model": "claude-haiku-4-5",
+  "model": "claude-haiku-5-5",
   "content": [],
   "stop_reason": "end_turn",
   "usage": {

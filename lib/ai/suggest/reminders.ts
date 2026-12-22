@@ -12,7 +12,7 @@ import { parseRecurrence } from '@/lib/reminders/schema';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
 import { startOfDayUtc } from '@/lib/time/tz';
-import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL, getAnthropic } from '../client';
+import { ANTHROPIC_EFFORT, ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL, getAnthropic } from '../client';
 import { buildSuggestContext, type FocusedItem } from '../context-builder';
 import { createSuggestionLog, markAccepted, usageLogFields } from '../log';
 import { buildSystemBlocks } from '../prompts';
@@ -89,7 +89,10 @@ export async function proposeReminders(input: {
         inventory: ctx.inventory,
       }),
       messages: [{ role: 'user', content: buildReminderUserMessage(ctx.focusedItem) }],
-      output_config: { format: zodOutputFormat(proposeRemindersResponseSchema) },
+      output_config: {
+        effort: ANTHROPIC_EFFORT,
+        format: zodOutputFormat(proposeRemindersResponseSchema),
+      },
     });
   } catch (e) {
     const errorReason = classifyAnthropicError(e);

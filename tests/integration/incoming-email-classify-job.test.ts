@@ -44,8 +44,9 @@ function happyPath(): MockResp {
 }
 
 vi.mock('@/lib/ai/client', () => ({
-  ANTHROPIC_MODEL: 'claude-haiku-4-5',
-  ANTHROPIC_MAX_TOKENS: 2048,
+  ANTHROPIC_MODEL: 'claude-haiku-5-5',
+  ANTHROPIC_EFFORT: 'medium',
+  ANTHROPIC_MAX_TOKENS: 8192,
   getAnthropic: () => ({
     messages: {
       parse: vi.fn(async (input: { system: unknown; messages: unknown }) => {

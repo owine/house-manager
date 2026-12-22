@@ -1,6 +1,11 @@
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import type { ContentBlockParam, Usage } from '@anthropic-ai/sdk/resources/messages';
-import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL, getAnthropic } from '@/lib/ai/client';
+import {
+  ANTHROPIC_EFFORT,
+  ANTHROPIC_MAX_TOKENS,
+  ANTHROPIC_MODEL,
+  getAnthropic,
+} from '@/lib/ai/client';
 import {
   type IncomingEmailClassifyExtract,
   incomingEmailClassifyExtractSchema,
@@ -40,9 +45,9 @@ For "cost": the customer's grand total, including tax/fees. Subtotals, "amount d
 
 For "performedOn": ISO date YYYY-MM-DD. The day work was done. NOT the invoice/email date if those differ.
 
-For "scope": a brief, factual paragraph of work performed and findings. Strip pleasantries, signatures, payment links, marketing.
+For "scope": a factual description of the work performed and findings, formatted as markdown: short paragraphs for narrative, bullet lists for multiple line items, **bold** for key components. Strip pleasantries, signatures, payment links, marketing.
 
-If the email body has no narrative text but DOES have a list of line items (in body OR PDF) like "Replace air filter — $25 / Clean coils — $50 / Service call — $89", synthesize a one-paragraph scope from those line items: combine the action descriptions into a coherent sentence or two, omitting prices and quantities. Drop generic line items like "service call", "trip charge", "tax", "convenience fee" that don't describe work performed.`.trim();
+If the email body has no narrative text but DOES have a list of line items (in body OR PDF) like "Replace air filter — $25 / Clean coils — $50 / Service call — $89", build the scope from those line items: a bullet for each action performed, omitting prices and quantities. Drop generic line items like "service call", "trip charge", "tax", "convenience fee" that don't describe work performed.`.trim();
 
 function renderCandidates(label: string, rows: Array<{ id: string; name: string }>): string {
   if (rows.length === 0) return `${label}: (none)`;
@@ -118,7 +123,10 @@ export async function aiClassifyExtract(
     max_tokens: ANTHROPIC_MAX_TOKENS,
     system: [{ type: 'text', text: SYSTEM_PROMPT }],
     messages: [{ role: 'user', content }],
-    output_config: { format: zodOutputFormat(incomingEmailClassifyExtractSchema) },
+    output_config: {
+      effort: ANTHROPIC_EFFORT,
+      format: zodOutputFormat(incomingEmailClassifyExtractSchema),
+    },
   });
 
   // `parsed_output` is `T | null`. Errors propagate here by contract — the

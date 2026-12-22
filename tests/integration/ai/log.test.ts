@@ -22,7 +22,7 @@ describe('AISuggestionLog writer', () => {
       userPrompt: 'free form',
       inventorySnapshotIds: ['cuid-a', 'cuid-b'],
       response: { proposals: [{ title: 'X' }] },
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-5-5',
       inputTokens: 5000,
       outputTokens: 200,
       cacheReadTokens: 4500,
@@ -47,7 +47,7 @@ describe('AISuggestionLog writer', () => {
       inventorySnapshotIds: [],
       response: null,
       errorReason: 'upstream_5xx',
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-5-5',
     });
     expect(row.response).toBeNull();
     expect(row.errorReason).toBe('upstream_5xx');
@@ -61,7 +61,7 @@ describe('AISuggestionLog writer', () => {
       userPrompt: null,
       inventorySnapshotIds: [],
       response: { proposals: [] },
-      model: 'claude-haiku-4-5',
+      model: 'claude-haiku-5-5',
     });
     await logModule.markAccepted(row.id, ['rem-1', 'rem-2']);
     await logModule.markAccepted(row.id, ['rem-3']);

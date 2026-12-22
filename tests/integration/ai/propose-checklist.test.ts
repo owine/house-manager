@@ -18,8 +18,9 @@ vi.mock('@/lib/ai/client', async () => {
   const { mockParseFn } = await import('./_mock-ai-client');
   return {
     getAnthropic: vi.fn(() => ({ messages: { parse: mockParseFn } })),
-    ANTHROPIC_MODEL: 'claude-haiku-4-5',
-    ANTHROPIC_MAX_TOKENS: 2048,
+    ANTHROPIC_MODEL: 'claude-haiku-5-5',
+    ANTHROPIC_EFFORT: 'medium',
+    ANTHROPIC_MAX_TOKENS: 8192,
   };
 });
 
@@ -65,6 +66,22 @@ describe('proposeChecklist', () => {
     await proposeChecklist({ mode: 'freeform', freeFormPrompt: 'Pre-vacation checklist' });
     const args = getLastCall() as { messages: { content: string }[] };
     expect(args.messages[0].content).toContain('Pre-vacation checklist');
+  });
+
+  it('trims an over-long checklist to 20 rows and logs the full response', async () => {
+    const u = await ctx.prisma.user.create({ data: { email: 'cl@x', name: 'C' } });
+    signInAs(u.id);
+    const items = Array.from({ length: 25 }, (_, i) => ({
+      title: `Task ${i}`,
+      itemId: null,
+      rationale: 'r',
+    }));
+    mockParse({ ...fixture, parsed_output: { name: 'Big list', items } });
+    const r = await proposeChecklist({ mode: 'freeform', freeFormPrompt: 'give me 30 items' });
+    if (!r.ok) throw new Error(r.formError);
+    expect(r.data.items).toEqual(items.slice(0, 20));
+    const log = await ctx.prisma.aISuggestionLog.findFirstOrThrow({ where: { userId: u.id } });
+    expect((log.response as { items: unknown[] }).items).toHaveLength(25);
   });
 
   it('append mode references the existing checklist by name', async () => {

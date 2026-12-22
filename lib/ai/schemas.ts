@@ -30,10 +30,18 @@ export const proposedChecklistItemSchema = z.object({
 });
 export type ProposedChecklistItem = z.infer<typeof proposedChecklistItemSchema>;
 
+/** Rows kept from one suggested checklist; the action trims anything past it. */
+export const MAX_CHECKLIST_ITEMS = 20;
+
 export const proposeChecklistResponseSchema = z.object({
   name: z.string().min(3).max(80),
   description: z.string().max(500).optional(),
-  items: z.array(proposedChecklistItemSchema).min(1).max(20),
+  // No `.max()`: the API does not enforce array maximums, and `messages.parse`
+  // would throw on an over-long reply, losing every row instead of the extras.
+  items: z
+    .array(proposedChecklistItemSchema)
+    .min(1)
+    .describe(`At most ${MAX_CHECKLIST_ITEMS} items`),
 });
 // ─── Incoming-email extraction ──────────────────────────────────────────────
 //

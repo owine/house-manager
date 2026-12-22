@@ -1,4 +1,4 @@
-import {
+import Anthropic, {
   APIConnectionError,
   APIConnectionTimeoutError,
   APIUserAbortError,
@@ -9,6 +9,7 @@ import {
   RateLimitError,
   UnprocessableEntityError,
 } from '@anthropic-ai/sdk';
+import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { classifyAnthropicError, classifyStopReason, userFacingMessage } from './_shared';
@@ -112,6 +113,57 @@ describe('classifyAnthropicError — schema failures', () => {
     const foreign = Object.assign(new Error('bad shape'), { name: 'ZodError' });
     expect(foreign instanceof z.ZodError).toBe(false);
     expect(classifyAnthropicError(foreign)).toBe('schema_violation');
+  });
+});
+
+describe('classifyAnthropicError — what messages.parse really throws', () => {
+  // Driven through the real SDK with a fake transport rather than a hand-built
+  // error: the SDK wraps both failures in a plain AnthropicError, which no
+  // synthetic ZodError fixture would have revealed.
+  async function parseFailure(text: string, stopReason: string): Promise<unknown> {
+    const client = new Anthropic({
+      apiKey: 'test',
+      maxRetries: 0,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({
+            id: 'msg_1',
+            type: 'message',
+            role: 'assistant',
+            model: 'claude-haiku-5-5',
+            content: [{ type: 'text', text }],
+            stop_reason: stopReason,
+            stop_sequence: null,
+            usage: { input_tokens: 1, output_tokens: 1 },
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        ),
+    });
+    return client.messages
+      .parse({
+        model: 'claude-haiku-5-5',
+        max_tokens: 16,
+        messages: [{ role: 'user', content: 'x' }],
+        output_config: { format: zodOutputFormat(z.object({ a: z.string() })) },
+      })
+      .then(
+        () => {
+          throw new Error('expected parse to reject');
+        },
+        (e: unknown) => e,
+      );
+  }
+
+  it('names JSON cut off at the token ceiling as truncated', async () => {
+    expect(classifyAnthropicError(await parseFailure('{"a": "half a sen', 'max_tokens'))).toBe(
+      'truncated',
+    );
+  });
+
+  it('names complete JSON that fails our schema as schema_violation', async () => {
+    expect(classifyAnthropicError(await parseFailure('{"a": 1}', 'end_turn'))).toBe(
+      'schema_violation',
+    );
   });
 });
 

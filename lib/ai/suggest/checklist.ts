@@ -11,12 +11,16 @@ import { getLogger } from '@/lib/logger';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
 import { type CalendarDate, startOfDayUtc } from '@/lib/time/tz';
-import { ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL, getAnthropic } from '../client';
+import { ANTHROPIC_EFFORT, ANTHROPIC_MAX_TOKENS, ANTHROPIC_MODEL, getAnthropic } from '../client';
 import { buildSuggestContext } from '../context-builder';
 import { createSuggestionLog, markAccepted, usageLogFields } from '../log';
 import { buildSystemBlocks, seasonForDate } from '../prompts';
 import { reserveRateLimit } from '../rate-limit';
-import { type ProposedChecklistItem, proposeChecklistResponseSchema } from '../schemas';
+import {
+  MAX_CHECKLIST_ITEMS,
+  type ProposedChecklistItem,
+  proposeChecklistResponseSchema,
+} from '../schemas';
 import {
   ChecklistNotFoundError,
   classifyAnthropicError,
@@ -129,7 +133,10 @@ export async function proposeChecklist(
       messages: [
         { role: 'user', content: buildChecklistUserMessage(input, houseToday, appendingTo?.name) },
       ],
-      output_config: { format: zodOutputFormat(proposeChecklistResponseSchema) },
+      output_config: {
+        effort: ANTHROPIC_EFFORT,
+        format: zodOutputFormat(proposeChecklistResponseSchema),
+      },
     });
   } catch (e) {
     const errorReason = classifyAnthropicError(e);
@@ -183,6 +190,8 @@ export async function proposeChecklist(
     return { ok: false, formError: userFacingMessage(errorReason) };
   }
   const usage = result.usage;
+  // The log row below keeps the full response; only what the user sees is cut.
+  const items = parsedResp.items.slice(0, MAX_CHECKLIST_ITEMS);
 
   const log = await createSuggestionLog({
     reservationId: rl.reservationId,
@@ -205,6 +214,7 @@ export async function proposeChecklist(
       inputTokens: usage.input_tokens,
       outputTokens: usage.output_tokens,
       cacheReadTokens: usage.cache_read_input_tokens,
+      trimmedItems: parsedResp.items.length - items.length,
       ok: true,
     },
     'success',
@@ -216,7 +226,7 @@ export async function proposeChecklist(
       logId: log.id,
       name: parsedResp.name,
       description: parsedResp.description,
-      items: parsedResp.items,
+      items,
     },
   };
 }

@@ -7,6 +7,7 @@ import { z } from 'zod';
 import {
   ANTHROPIC_CHAT_MAX_TOKENS,
   ANTHROPIC_CHAT_TIMEOUT_MS,
+  ANTHROPIC_EFFORT,
   ANTHROPIC_MODEL,
   getAnthropic,
 } from '@/lib/ai/client';
@@ -508,7 +509,7 @@ export async function chatTurn(input: unknown): Promise<ActionResult<ChatTurnDat
           { type: 'text', text: snapshotBlock, cache_control: { type: 'ephemeral' } },
         ],
         messages: anthropicMessages,
-        output_config: { format: zodOutputFormat(chatTurnOutputSchema) },
+        output_config: { effort: ANTHROPIC_EFFORT, format: zodOutputFormat(chatTurnOutputSchema) },
       },
       { timeout: ANTHROPIC_CHAT_TIMEOUT_MS },
     );

@@ -17,8 +17,9 @@ vi.mock('@/lib/ai/client', async () => {
   const { mockParseFn } = await import('./_mock-ai-client');
   return {
     getAnthropic: vi.fn(() => ({ messages: { parse: mockParseFn } })),
-    ANTHROPIC_MODEL: 'claude-haiku-4-5',
-    ANTHROPIC_MAX_TOKENS: 2048,
+    ANTHROPIC_MODEL: 'claude-haiku-5-5',
+    ANTHROPIC_EFFORT: 'medium',
+    ANTHROPIC_MAX_TOKENS: 8192,
   };
 });
 

@@ -80,9 +80,10 @@ vi.mock('@/lib/ai/client', () => ({
   getAnthropic: vi.fn(() => ({
     messages: { parse: hoisted.parseMock, create: hoisted.createMock },
   })),
-  ANTHROPIC_MODEL: 'claude-haiku-4-5',
-  ANTHROPIC_MAX_TOKENS: 2048,
-  ANTHROPIC_CHAT_MAX_TOKENS: 4096,
+  ANTHROPIC_MODEL: 'claude-haiku-5-5',
+  ANTHROPIC_EFFORT: 'medium',
+  ANTHROPIC_MAX_TOKENS: 8192,
+  ANTHROPIC_CHAT_MAX_TOKENS: 16_000,
   ANTHROPIC_CHAT_TIMEOUT_MS: 90_000,
 }));
 
@@ -212,12 +213,12 @@ describe('chatTurn', () => {
     await chatTurn(turnInput('the porch takes BR30 bulbs'));
 
     const args = state.lastCreateArgs as {
-      output_config?: unknown;
+      output_config?: { format?: unknown };
       messages: Array<{ role: string; content: string }>;
     };
-    // No output_config is the entire point — that is what puts this call
-    // outside the three grammar ceilings.
-    expect(args.output_config).toBeUndefined();
+    // No `format` is the entire point — that is what puts this call outside
+    // the three grammar ceilings. (`effort` rides in the same object.)
+    expect(args.output_config?.format).toBeUndefined();
     // And no trailing assistant turn. A last-assistant-turn prefill 400s on
     // every model after Haiku 4.5, and this call's failure mode is silent
     // (zero part proposals), so a model bump would have switched parts capture
@@ -454,7 +455,7 @@ describe('chatTurn', () => {
         systemPromptVersion: 'v1',
         userPrompt: 'q',
         inventorySnapshotIds: [],
-        model: 'claude-haiku-4-5',
+        model: 'claude-haiku-5-5',
       })),
     });
 

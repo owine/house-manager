@@ -155,17 +155,12 @@ export type SystemBlock = {
  * System blocks for the suggest calls, with the cache breakpoint on the last
  * one so the whole prefix (prompt → profile → inventory) caches together.
  *
- * **Inert at today's inventory size.** The breakpoint only takes effect once
- * the prefix clears the model's minimum cacheable length — 4096 tokens on
- * Haiku 4.5. Production measures 1.8–2.4k tokens for `reminders` and 1.8–2.0k
- * for `checklist`, and `AISuggestionLog` records zero cache writes and zero
- * reads across every row of both kinds. An inventory line costs ~20 tokens, so
- * this needs on the order of 200 items before it does anything.
- *
- * Left in place deliberately: it is free, it is correct, and it starts paying
- * out on its own as the inventory grows or if the model moves to one with a
- * lower minimum (512 on Opus 5, 1024 on Sonnet 5). Check `cacheReadTokens` in
- * `AISuggestionLog` before assuming it has started working.
+ * The breakpoint only takes effect once the prefix clears the model's minimum
+ * cacheable length. That was 4096 tokens on Haiku 4.5, and these prefixes
+ * (1.8–2.4k in production) never cached. It is 512 on Haiku 5.5, so they should
+ * now. A write costs 1.25x and lasts 5 minutes, so it pays off only when
+ * suggestions are requested back to back; check `cacheReadTokens` in
+ * `AISuggestionLog` for how often that happens.
  */
 export function buildSystemBlocks(input: {
   profile: HouseProfileForPrompt;

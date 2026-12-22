@@ -126,12 +126,12 @@ describe('proposeChecklistResponseSchema', () => {
     expect(() => proposeChecklistResponseSchema.parse({ name: 'Spring', items: [] })).toThrow();
   });
 
-  it('caps items at 20', () => {
-    const items = Array.from({ length: 21 }, (_, i) => ({
-      title: `Item ${i}`,
+  it('accepts more rows than the limit, because the action trims them', () => {
+    const items = Array.from({ length: 25 }, (_, i) => ({
+      title: `Task ${i}`,
       itemId: null,
       rationale: 'r',
     }));
-    expect(() => proposeChecklistResponseSchema.parse({ name: 'Spring', items })).toThrow();
+    expect(proposeChecklistResponseSchema.parse({ name: 'Spring', items }).items).toHaveLength(25);
   });
 });
