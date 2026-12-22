@@ -2,6 +2,7 @@ import type { Message, TextBlock, Usage } from '@anthropic-ai/sdk/resources/mess
 import {
   ANTHROPIC_CHAT_MAX_TOKENS,
   ANTHROPIC_CHAT_TIMEOUT_MS,
+  ANTHROPIC_EFFORT,
   ANTHROPIC_MODEL,
   getAnthropic,
 } from '@/lib/ai/client';
@@ -24,7 +25,7 @@ const logger = getLogger('chat.parts-extract');
 // the edge of all three. A seventh and eighth arm 400s every chat turn. See
 // `GRAMMAR_ARMS` in ./schema.ts.
 //
-// This call sends NO `output_config`, so none of the three apply: the model
+// This call sends NO `output_config.format`, so none of the three apply: the model
 // writes plain JSON and the server validates it. The cost is that the output
 // is no longer guaranteed well-formed, which is why every parse here is
 // defensive and every failure returns zero proposals rather than throwing.
@@ -34,11 +35,10 @@ const logger = getLogger('chat.parts-extract');
 //
 // No assistant prefill, either. This call used to seed the assistant turn with
 // `{` so the model's first token continued an object rather than starting a
-// sentence. That works on Haiku 4.5 and 400s on every model after it — a
-// last-assistant-turn prefill is rejected across the 4.6-and-later line (Opus
-// 4.6+, Sonnet 4.6+, Opus 5, Sonnet 5, Fable 5). Because extraction failure
-// degrades to "no proposals" by design, bumping `ANTHROPIC_MODEL` would have
-// turned parts capture off silently rather than loudly. Two things replace it:
+// sentence. Haiku 4.5 was the last model to accept that; every later one,
+// including the Haiku 5.5 this runs on, answers a last-assistant-turn prefill
+// with a 400. Because extraction failure degrades to "no proposals" by design,
+// that would turn parts capture off silently. Two things replace it:
 // the prompt forbids prose and fences, and `extractJsonObject` tolerates them
 // anyway when the model ignores that.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -127,7 +127,7 @@ export const PARTS_EXTRACT_PROMPT = buildSystemPrompt();
  * degrades to zero part proposals — the same designed failure mode as any
  * other unusable payload.
  *
- * **This is load-bearing, not defensive padding.** Haiku 4.5 wraps its answer
+ * **This is load-bearing, not defensive padding.** Haiku 4.5 wrapped its answer
  * in a ```json fence on every observed call — 3/3 in the live smoke, across
  * two parts-bearing messages and one that correctly proposes nothing — despite
  * the prompt's "no other text, no markdown fence". The prompt does not win that
@@ -217,20 +217,19 @@ async function runExtraction(args: {
           // caching is a prefix match, and the block ahead of this one differs
           // (PARTS_EXTRACT_PROMPT here, CHAT_SYSTEM_PROMPT there), so the two
           // calls have different cache keys no matter that the snapshot text is
-          // byte-identical. Nor does it currently write an entry of its own —
-          // this prefix measures 2.7–3.0k tokens in production against Haiku
-          // 4.5's 4096-token minimum, so the marker is inert (verified: six
-          // `chat-parts` rows, cacheCreationTokens and cacheReadTokens both 0).
+          // byte-identical. It writes an entry of its own, which the next turn
+          // of the conversation can read: this prefix measured 2.7–3.0k tokens
+          // on Haiku 4.5, inert against that model's 4096-token minimum but well
+          // above Haiku 5.5's 512.
           //
-          // Kept because it costs nothing and starts working the moment the
-          // prefix clears the minimum — a larger snapshot, or a model with a
-          // lower one. Do NOT try to fix it by moving the snapshot ahead of the
-          // system prompt to create a shared prefix: the snapshot alone is
-          // smaller still, so neither call would cache and the main call's
-          // currently-working ~5k entry would be lost.
+          // Do NOT move the snapshot ahead of the system prompt to share one
+          // prefix between the calls: they run concurrently, and an entry is not
+          // readable until the request writing it has started responding.
           { type: 'text', text: snapshotBlock, cache_control: { type: 'ephemeral' } },
         ],
         messages: [...priorMessages, { role: 'user' as const, content: turnText }],
+        // Effort only. No `format`, deliberately — see the header.
+        output_config: { effort: ANTHROPIC_EFFORT },
       },
       // Shares the chat turn's budget: it runs concurrently with the main call
       // and the user is waiting on both.

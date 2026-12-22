@@ -1,4 +1,5 @@
 import {
+  AnthropicError,
   APIConnectionError,
   APIConnectionTimeoutError,
   APIError,
@@ -25,9 +26,9 @@ export class ChecklistNotFoundError extends Error {
  *  2. **A numeric `status`.** Anything that carries a status but lost its
  *     prototype: a wrapper, a re-thrown plain object, the integration
  *     fixtures.
- *  3. **Message text.** Only for `ZodError` (the SDK's own `output_config`
- *     re-validation throws one of those, not an Anthropic error) and for
- *     timeouts raised outside the SDK.
+ *  3. **Message text.** For `messages.parse` failures, which the SDK throws as
+ *     a plain `AnthropicError` carrying neither a status nor a stop reason, and
+ *     for a bare `ZodError` or a timeout raised outside the SDK.
  *
  * `auth_error` and `bad_request` were both `unknown` before this — an expired
  * API key and a malformed request produced the same log line and the same
@@ -53,11 +54,16 @@ export function classifyAnthropicError(e: unknown): string {
 
   // Layer 3 — shape and message text, for non-SDK throwers.
   //
-  // `name`, not `instanceof z.ZodError`: the SDK re-validates `output_config`
-  // responses against our schema, and if it ever resolves its own copy of zod
-  // an `instanceof` check would fail against an error that is a ZodError in
-  // every way that matters. Matching the name is copy-independent, and drops a
-  // zod import from this module besides.
+  // `messages.parse` throws before the caller can read `stop_reason`. Output
+  // constrained by a schema is only ever invalid JSON when it was cut off, so
+  // "as JSON" means truncation (in practice `max_tokens`); anything else is
+  // complete JSON that our zod schema rejected.
+  if (e instanceof AnthropicError && e.message.includes('Failed to parse structured output')) {
+    return e.message.includes('structured output as JSON') ? 'truncated' : 'schema_violation';
+  }
+
+  // `name`, not `instanceof z.ZodError`: copy-independent if two zods are ever
+  // installed, and drops a zod import from this module besides.
   if ((e as { name?: unknown })?.name === 'ZodError') return 'schema_violation';
   const msg = typeof (e as Error)?.message === 'string' ? (e as Error).message.toLowerCase() : '';
   if (msg.includes('timeout') || msg.includes('timed out')) return 'timeout';

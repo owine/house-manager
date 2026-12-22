@@ -5,7 +5,7 @@ const skip = !apiKey || apiKey.includes('placeholder');
 
 // The parts-extraction call is the one model call in the app with NO
 // constrained grammar behind it — the two part arms spend 50 optional
-// parameters against the API's limit of 24, so `output_config` is not
+// parameters against the API's limit of 24, so `output_config.format` is not
 // available here (see the header of lib/chat/parts-extract.ts).
 //
 // Output shape therefore rests on two things that only a live call can test:
@@ -21,11 +21,13 @@ const ATTEMPTS = 3;
 
 describe.skipIf(skip)('parts extraction live smoke (unconstrained, no prefill)', () => {
   it(`returns parseable JSON with a proposals array on ${ATTEMPTS}/${ATTEMPTS} attempts`, async () => {
-    const { default: Anthropic } = await import('@anthropic-ai/sdk');
+    // The app's own client and settings, so this tests what actually ships.
+    const { ANTHROPIC_CHAT_MAX_TOKENS, ANTHROPIC_EFFORT, ANTHROPIC_MODEL, getAnthropic } =
+      await import('@/lib/ai/client');
     const { PARTS_EXTRACT_PROMPT, extractJsonObject } = await import('@/lib/chat/parts-extract');
     const { partProposalPayloadSchema } = await import('@/lib/chat/schema');
 
-    const client = new Anthropic({ apiKey });
+    const client = getAnthropic();
     const snapshotBlock = [
       'ITEMS',
       '  item-1) Backyard string lights',
@@ -40,8 +42,9 @@ describe.skipIf(skip)('parts extraction live smoke (unconstrained, no prefill)',
 
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       const res = await client.messages.create({
-        model: 'claude-haiku-4-5',
-        max_tokens: 4096,
+        model: ANTHROPIC_MODEL,
+        max_tokens: ANTHROPIC_CHAT_MAX_TOKENS,
+        output_config: { effort: ANTHROPIC_EFFORT },
         system: [
           { type: 'text', text: PARTS_EXTRACT_PROMPT },
           { type: 'text', text: snapshotBlock },
