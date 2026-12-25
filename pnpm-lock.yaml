@@ -4023,8 +4023,8 @@ packages:
   magic-string@0.30.21:
     resolution: {integrity: sha512-vd2F4YUyEXKGcLHoq+TEyCjxueSeHnFxyyjNp80yg0XV4vUhnDer/lvvlqM/arB5bXQN5K2/3oinyCRyx8T2CQ==}
 
-  magic-string@1.5.2:
-    resolution: {integrity: sha512-2qRBu+k3e4ZLm5+37y3SCuyZTKnb0wu+yl31AHzCOS18Ys4KU4KRhcVb07LEGwiU7biGuHR1Bc6bWlovOUByaA==}
+  magic-string@1.5.3:
+    resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
   magicast@0.5.5:
     resolution: {integrity: sha512-UicdXN8zQ3JHlxVq+28afMXPr1z7WNY6+7EJnzTdQWkTAlMLF5fNCCKxJHBQwGaNGR11581EiQmQzx73+MvszA==}
@@ -4984,8 +4984,8 @@ packages:
       babel-plugin-macros:
         optional: true
 
-  systeminformation@5.33.39:
-    resolution: {integrity: sha512-et2xIDgGfgkTCwZZdeBHOPb2B/Aqbv+6B6gLkngafJQ/VqiuNjlIX6HlcHhDWRN1Vt0iLnij/+TS3AHmsjQ19Q==}
+  systeminformation@5.33.40:
+    resolution: {integrity: sha512-jHK3Gj6ZO8kEqW1qrp1e4dOO6egs82f1217nsLoM4ddDaE9iBUVXd1F56OyJ5NwpYc6fO4v5HFNj0YZ3g0TCWg==}
     engines: {node: '>=10.0.0'}
     os: [darwin, linux, win32, freebsd, openbsd, netbsd, sunos, android]
     hasBin: true
@@ -5007,8 +5007,8 @@ packages:
   tar-fs@2.1.6:
     resolution: {integrity: sha512-vsdruOmnweDIXJXWpfc5aszWMVOj6qFI+dXxNuprh6Kt+WrGJh1MQL/2xYUEzI3EX86o9b2Rop8ziIF5Ol/UoQ==}
 
-  tar-fs@3.1.4:
-    resolution: {integrity: sha512-S0lrlrJkynj6otwBGsd+1YHWvbgac42+LeHavSzgokehNdiRg1D4eGFDi1cceiG1fQlSTnnss+agdRQl5Bb1DA==}
+  tar-fs@3.1.5:
+    resolution: {integrity: sha512-EoQlWbm5TU2glM7XgYARTBHKSdT7uDhvTgFxA/W5zMwUWntlCmQ8PiciH0zfwKrdw/jhWbnxf8HliJPNBtR3wg==}
 
   tar-stream@2.2.0:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
@@ -5191,8 +5191,8 @@ packages:
       pdfjs-dist:
         optional: true
 
-  update-browserslist-db@1.4.0:
-    resolution: {integrity: sha512-WPJuOnjI9FWDct4fB+ej4Mz8opLaw5CDcZ2t44tFZ0vIQVYWzBhWR3mkixuUj/A7+vY4V9+ApOZ2YYLwdgq46w==}
+  update-browserslist-db@1.4.1:
+    resolution: {integrity: sha512-6wmRjs6dnDMdO/Lez70VsBVHFnnKnhH2klppmVds65i3Pf4U93jaxLp789FgG0lJcAdED7bvxPSK5HFDvbMlzQ==}
     hasBin: true
     peerDependencies:
       browserslist: '>= 4.21.0'
@@ -5740,7 +5740,7 @@ snapshots:
       object-treeify: 1.1.33
       open: 8.4.2
       picomatch: 4.0.7
-      systeminformation: 5.33.39
+      systeminformation: 5.33.40
       undici: 7.30.5
       which: 4.0.0
       yocto-spinner: 1.2.2
@@ -6769,7 +6769,7 @@ snapshots:
     dependencies:
       '@sentry/core': 11.28.0
       glob: 14.0.9
-      magic-string: 1.5.2
+      magic-string: 1.5.3
       oxc-parser: 0.152.0
       sentry: 0.50.0
     optionalDependencies:
@@ -6924,7 +6924,7 @@ snapshots:
       enhanced-resolve: 5.27.3
       jiti: 2.7.0
       lightningcss: 1.33.0
-      magic-string: 1.5.2
+      magic-string: 1.5.3
       source-map-js: 1.3.0
       tailwindcss: 4.3.5
 
@@ -7329,7 +7329,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.2
       estree-walker: 3.0.3
-      magic-string: 1.5.2
+      magic-string: 1.5.3
     optionalDependencies:
       vite: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
 
@@ -7483,7 +7483,7 @@ snapshots:
       caniuse-lite: 1.0.30001835
       electron-to-chromium: 1.5.514
       node-releases: 2.0.70
-      update-browserslist-db: 1.4.0(browserslist@4.30.0)
+      update-browserslist-db: 1.4.1(browserslist@4.30.0)
 
   buffer-equal-constant-time@1.0.1: {}
 
@@ -8438,7 +8438,7 @@ snapshots:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
-  magic-string@1.5.2:
+  magic-string@1.5.3:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 
@@ -9767,7 +9767,7 @@ snapshots:
     optionalDependencies:
       '@babel/core': 7.29.21
 
-  systeminformation@5.33.39: {}
+  systeminformation@5.33.40: {}
 
   tagged-tag@1.0.0: {}
 
@@ -9784,7 +9784,7 @@ snapshots:
       pump: 3.0.4
       tar-stream: 2.2.0
 
-  tar-fs@3.1.4(bare-buffer@3.7.4):
+  tar-fs@3.1.5(bare-buffer@3.7.4):
     dependencies:
       pump: 3.0.4
       tar-stream: 3.3.0(bare-buffer@3.7.4)
@@ -9853,7 +9853,7 @@ snapshots:
       proper-lockfile: 4.1.2
       properties-reader: 3.0.1
       ssh2: 1.17.0
-      tar-fs: 3.1.4(bare-buffer@3.7.4)
+      tar-fs: 3.1.5(bare-buffer@3.7.4)
       tar-stream: 3.3.0(bare-buffer@3.7.4)
       tmp: 0.2.7
       undici: 8.14.1
@@ -10027,7 +10027,7 @@ snapshots:
       '@napi-rs/canvas': 1.0.13
       pdfjs-dist: 6.4.299
 
-  update-browserslist-db@1.4.0(browserslist@4.30.0):
+  update-browserslist-db@1.4.1(browserslist@4.30.0):
     dependencies:
       browserslist: 4.30.0
       escalade: 3.2.0
@@ -10083,7 +10083,7 @@ snapshots:
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
-      magic-string: 1.5.2
+      magic-string: 1.5.3
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
