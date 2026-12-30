@@ -155,9 +155,9 @@ pnpm test:visual:local        # check against committed baselines
 pnpm test:visual:update       # regenerate baselines (do this after intentional UI changes)
 ```
 
-`tests/e2e/run-visual.sh` starts mock-OIDC + the pg-boss worker + `pnpm dev` on the host (replicating `global-setup.ts` since the dockerized run skips `globalSetup` — see `playwright.config.ts`), then `docker build`s the derived image (`tests/e2e/visual.Dockerfile`) and runs Playwright inside it against `http://host.docker.internal:3000`. The derived image bakes linux-native `node_modules` + the generated Prisma client; a `-v /work/node_modules` anonymous volume masks the host darwin `node_modules` so the linux modules win at runtime.
+`tests/e2e/run-visual.sh` starts mock-OIDC + the pg-boss worker + `pnpm dev` on the host (replicating `global-setup.ts` since the dockerized run skips `globalSetup` — see `playwright.config.ts`), then `docker build`s the derived image (`tests/e2e/visual.Dockerfile`) and runs Playwright inside it against `http://host.docker.internal:3000`. The derived image bakes linux-native `node_modules`; a `-v /work/node_modules` anonymous volume masks the host darwin `node_modules` so the linux modules win at runtime.
 
-**Rebuild trigger** for the derived image: `pnpm-lock.yaml` change OR `prisma/schema.prisma` change. Otherwise the docker layer cache serves the prior build instantly.
+**Rebuild trigger** for the derived image: `pnpm-lock.yaml` change. Otherwise the docker layer cache serves the prior build instantly.
 
 **Prereqs:** `.env` with `DATABASE_URL`/`MEILI_HOST`/`MEILI_KEY`/`AUTH_SECRET`; ports 3000 / 9999 / 5432 / 7700 free on the host; Docker Desktop running.
 

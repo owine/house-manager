@@ -15,13 +15,12 @@
 // model involved.
 
 import { expect, test } from '@playwright/test';
-import { PrismaPg } from '@prisma/adapter-pg';
-import type { ChatProposalKind, ChatProposalStatus, ChatRole, Prisma } from '@prisma/client';
-import { PrismaClient } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
+import { createDbClient } from '@/lib/db-client';
+import type { ChatProposalKind, ChatProposalStatus, ChatRole } from '@/lib/zenstack/models';
 import { resetAuth, signIn } from './auth';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const prisma = createDbClient(process.env.DATABASE_URL);
 
 test.beforeEach(async () => {
   await resetAuth();
@@ -67,10 +66,10 @@ type SeedProposalOpts = {
   kind: ChatProposalKind;
   targetType: string | null;
   targetId: string | null;
-  payload: Prisma.InputJsonValue;
+  payload: JsonValue;
   status?: ChatProposalStatus;
   baseUpdatedAt?: Date | null;
-  beforeSnapshot?: Prisma.InputJsonValue | null;
+  beforeSnapshot?: JsonValue | null;
 };
 
 /** Seed a ChatSession with one user turn + one assistant turn carrying a single proposal. */

@@ -1,11 +1,9 @@
 // tests/e2e/reminder-webhook.spec.ts
 import { expect, test } from '@playwright/test';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import { createDbClient } from '@/lib/db-client';
 import { resetAuth, signIn } from './auth';
 
-const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-const prisma = new PrismaClient({ adapter });
+const prisma = createDbClient(process.env.DATABASE_URL);
 
 test.beforeEach(async () => {
   await resetAuth();

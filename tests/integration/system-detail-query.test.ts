@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
@@ -34,11 +34,11 @@ describe('getSystemDetail', () => {
     const sys = await ctx.prisma.system.create({
       data: {
         name: 'Furnace + AC',
-        installCost: new Prisma.Decimal('1500.00'),
+        installCost: new Decimal('1500.00'),
         items: {
           create: [
-            { name: 'Furnace', categoryId, purchasePrice: new Prisma.Decimal('800.00') },
-            { name: 'AC unit', categoryId, purchasePrice: new Prisma.Decimal('1200.50') },
+            { name: 'Furnace', categoryId, purchasePrice: new Decimal('800.00') },
+            { name: 'AC unit', categoryId, purchasePrice: new Decimal('1200.50') },
           ],
         },
       },
@@ -61,11 +61,11 @@ describe('getSystemDetail', () => {
         name: 'Mixed',
         items: {
           create: [
-            { name: 'Active', categoryId, purchasePrice: new Prisma.Decimal('100') },
+            { name: 'Active', categoryId, purchasePrice: new Decimal('100') },
             {
               name: 'Archived',
               categoryId,
-              purchasePrice: new Prisma.Decimal('999'),
+              purchasePrice: new Decimal('999'),
               archivedAt: new Date('2026-01-01'),
             },
           ],

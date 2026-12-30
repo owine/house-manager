@@ -1,17 +1,19 @@
 'use server';
-import type { PartKind, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
-
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
 import { isUniqueViolation } from '@/lib/db-errors';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { freeformMetadataSchema } from '@/lib/metadata/freeform';
 import { withStoredReservedMetadata } from '@/lib/metadata/reserved-keys';
 import { enqueuePartRenameCascade } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
+import type { PartUncheckedUpdateInput } from '@/lib/zenstack/input';
+import type { PartKind } from '@/lib/zenstack/models';
 import { partKindSchemaFor } from './kinds';
 import { createPartSchema, updatePartSchema } from './schema';
 
@@ -57,9 +59,9 @@ export async function createPart(input: unknown): Promise<ActionResult<{ id: str
   const part = await prisma.part.create({
     data: {
       ...rest,
-      typicalCost: typicalCost ?? null,
-      purchaseLinks: purchaseLinks as Prisma.InputJsonValue,
-      metadata: (metadata ?? {}) as Prisma.InputJsonValue,
+      typicalCost: toDecimal(typicalCost ?? null),
+      purchaseLinks: purchaseLinks as JsonValue,
+      metadata: (metadata ?? {}) as JsonValue,
     },
   });
 
@@ -82,10 +84,10 @@ export async function updatePart(input: unknown): Promise<ActionResult<{ id: str
     };
   }
 
-  const { id, metadata, purchaseLinks, ...rest } = parsed.data;
+  const { id, metadata, purchaseLinks, typicalCost, ...rest } = parsed.data;
 
-  const data: Prisma.PartUpdateInput = { ...rest };
-  if (purchaseLinks !== undefined) data.purchaseLinks = purchaseLinks as Prisma.InputJsonValue;
+  const data: PartUncheckedUpdateInput = { ...rest, typicalCost: toDecimal(typicalCost) };
+  if (purchaseLinks !== undefined) data.purchaseLinks = purchaseLinks as JsonValue;
   if (metadata !== undefined) {
     // One read for both: the stored kind (the schema validated metadata only
     // when `kind` travelled with it) and the stored reserved keys to carry over.
@@ -106,10 +108,7 @@ export async function updatePart(input: unknown): Promise<ActionResult<{ id: str
       };
     }
     // Reserved keys (`_provenance`) are server-owned — see withStoredReservedMetadata.
-    data.metadata = withStoredReservedMetadata(
-      result.data,
-      existing.metadata,
-    ) as Prisma.InputJsonValue;
+    data.metadata = withStoredReservedMetadata(result.data, existing.metadata) as JsonValue;
   }
 
   await prisma.part.update({ where: { id }, data });
@@ -196,7 +195,7 @@ export async function linkPartToParent(input: unknown): Promise<ActionResult<{ i
     return { ok: true, data: { id: link.id } };
   } catch (error) {
     // The `NULLS NOT DISTINCT` unique on (partId, itemId, systemId) makes a
-    // repeat link a P2002. Linking something already linked is a no-op the user
+    // repeat link a unique violation. Linking something already linked is a no-op the user
     // asked for, not an error to surface.
     if (isUniqueViolation(error)) {
       const existing = await prisma.partLink.findFirst({

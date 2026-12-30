@@ -1,4 +1,3 @@
-import type { EmbeddingEntityType } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { currentContentHash } from '@/lib/embedding';
 import { sweepOrphanEmbeddings } from '@/lib/embedding/live-source';
@@ -7,6 +6,7 @@ import { getLogger } from '@/lib/logger';
 import { OCR_UNAVAILABLE, OcrUnavailableError } from '@/lib/ocr/errors';
 import { ensureOcrAvailable } from '@/lib/ocr/tesseract';
 import { getBoss, Queue } from '@/lib/queue';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 import type { ExtractAttachmentTextJob } from './extract-attachment-text';
 
 const log = getLogger('worker.embed-backfill');

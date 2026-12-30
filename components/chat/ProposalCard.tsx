@@ -1,6 +1,6 @@
 'use client';
 
-import type { ChatProposalKind, PartKind, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -15,6 +15,7 @@ import { visibleMetadataEntries } from '@/lib/metadata/reserved-keys';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
 import type { ActionResult } from '@/lib/result';
 import { asCalendarDate } from '@/lib/time/tz';
+import type { ChatProposalKind, PartKind } from '@/lib/zenstack/models';
 import { DiffRow } from './DiffRow';
 
 type ApplyOrRejectFn = (proposalId: unknown) => Promise<ActionResult<{ id: string }>>;
@@ -93,7 +94,7 @@ function asSnapshotRecord(v: unknown): Record<string, unknown> {
 }
 
 /** Build the ordered diff rows for one proposal payload against its before-snapshot. */
-function buildRows(payload: ProposalPayload, beforeSnapshot: Prisma.JsonValue | null): Row[] {
+function buildRows(payload: ProposalPayload, beforeSnapshot: JsonValue | null): Row[] {
   const before = asSnapshotRecord(beforeSnapshot);
   const rows: Row[] = [];
 

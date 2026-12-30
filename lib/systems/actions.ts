@@ -1,15 +1,17 @@
 'use server';
-import type { PartKind, Prisma, VendorRole } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { prisma, type TransactionClient } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { emptyToNull } from '@/lib/forms/empty-to-null';
 import { enqueueSystemRenameCascade } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
 import { vendorLinkSchema } from '@/lib/vendor-links/schema';
+import type { PartLinkSelect } from '@/lib/zenstack/input';
+import type { PartKind, VendorRole } from '@/lib/zenstack/models';
 import { createSystemSchema, updateSystemWithIdSchema } from './schema';
 
 function emptyToUndefined<T extends Record<string, unknown>>(obj: T): T {
@@ -35,7 +37,10 @@ export async function createSystem(input: unknown): Promise<ActionResult<{ id: s
     };
   }
 
-  const system = await prisma.system.create({ data: emptyToUndefined(parsed.data) });
+  const data = emptyToUndefined(parsed.data);
+  const system = await prisma.system.create({
+    data: { ...data, installCost: toDecimal(data.installCost) },
+  });
   revalidateSystemPaths(system.id);
   return { ok: true, data: { id: system.id } };
 }
@@ -53,7 +58,11 @@ export async function updateSystem(input: unknown): Promise<ActionResult<{ id: s
   }
 
   const { id, ...rest } = parsed.data;
-  await prisma.system.update({ where: { id }, data: emptyToNull(rest) });
+  const data = emptyToNull(rest);
+  await prisma.system.update({
+    where: { id },
+    data: { ...data, installCost: toDecimal(data.installCost) },
+  });
   await enqueueSystemRenameCascade(id);
   revalidateSystemPaths(id);
   return { ok: true, data: { id } };
@@ -110,7 +119,7 @@ const SYSTEM_PART_LINK_SELECT = {
   part: {
     select: { id: true, name: true, kind: true, _count: { select: { links: true } } },
   },
-} satisfies Prisma.PartLinkSelect;
+} satisfies PartLinkSelect;
 
 type SystemPartLinkRow = {
   part: { id: string; name: string; kind: PartKind; _count: { links: number } };

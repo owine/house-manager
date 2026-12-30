@@ -1,3 +1,4 @@
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
@@ -220,7 +221,7 @@ describe('the embedded text carries the spec and the parents', () => {
         manufacturer: 'Feit Electric',
         model: 'S14/LED/24',
         sku: 'S14-LED-24',
-        typicalCost: '32.50',
+        typicalCost: new Decimal('32.50'),
         location: 'Garage shelf B',
         notes: 'Warm amber; dimmable on the outdoor timer.',
         metadata: {

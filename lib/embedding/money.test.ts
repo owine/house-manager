@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { Decimal } from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -10,18 +10,18 @@ import {
 
 // Regression for a silent, repo-wide data-quality bug.
 //
-// `@db.Decimal` columns arrive from the pg adapter as `Prisma.Decimal` OBJECTS.
+// `@db.Decimal` columns arrive from the pg adapter as `Decimal` OBJECTS.
 // `fmtMoney` previously accepted only `number | string`, and every call site
 // cast the Decimal away — so the compiler was happy while
 // `Number.isFinite(anObject)` was false and the money line silently vanished.
 // Every Item, Warranty and ServiceRecord embedding in the database was missing
 // its price or cost, with no error anywhere.
 //
-// These tests pass a REAL Prisma.Decimal, which is the shape production
+// These tests pass a REAL Decimal, which is the shape production
 // actually produces. Passing a number or string would pass against the bug.
-const D = (v: string) => new Prisma.Decimal(v);
+const D = (v: string) => new Decimal(v);
 
-describe('money survives a real Prisma.Decimal', () => {
+describe('money survives a real Decimal', () => {
   it('canonicalizeItem keeps purchasePrice', () => {
     const text = canonicalizeItem({
       name: 'Fridge',

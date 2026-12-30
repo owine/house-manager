@@ -1,8 +1,8 @@
-import type { ReminderKind } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { FAR_FUTURE } from '@/lib/reminders/recurrence';
 import type { CalendarDate } from '@/lib/time/tz';
 import type { ListParams } from '@/lib/url-params';
+import type { ReminderKind } from '@/lib/zenstack/models';
 
 const TARGETS_INCLUDE = {
   targets: {

@@ -67,3 +67,18 @@ allowBuilds:
   'sharp': true # builds libvips bindings
   'ssh2': false # see above: optional native crypto, pure-JS fallback
   tesseract.js: true # downloads English language data at install time (Plan 4c)
+
+# @zenstackhq/cli is only used for `zen generate`, but it depends on Prisma 6 for
+# its migrate/db commands, which we never run (migrations use our Prisma 7 CLI).
+# `$prisma` points it at our own version, so no second, unsupported Prisma is
+# installed.
+overrides:
+  '@zenstackhq/cli>prisma': $prisma
+
+# The adapter imports only types from @prisma/client and works on any client with
+# Prisma's query API. Marked optional so pnpm does not auto-install it.
+packageExtensions:
+  '@auth/prisma-adapter':
+    peerDependenciesMeta:
+      '@prisma/client':
+        optional: true

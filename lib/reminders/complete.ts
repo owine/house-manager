@@ -1,10 +1,12 @@
 // Shared completion logic for the completeReminder server action and the
 // inbound webhook route. Deliberately NOT 'use server': with the directive
 // every export here would become a client-callable server action.
+
 import { createId } from '@paralleldrive/cuid2';
 import { revalidatePath } from 'next/cache';
 import type { z } from 'zod';
 import type { TransactionClient } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { type CalendarDate, startOfDayUtc } from '@/lib/time/tz';
 import type { completeReminderSchema } from './schema';
 
@@ -101,7 +103,7 @@ export async function completeTargets(
           performedOn: today,
           summary: serviceRecord.summary,
           notes: serviceRecord.notes || null,
-          cost: serviceRecord.cost,
+          cost: toDecimal(serviceRecord.cost),
           vendorId: serviceRecord.vendorId ?? null,
           targets: {
             create: [

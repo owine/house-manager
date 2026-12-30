@@ -190,7 +190,7 @@ jobs:
       # `ERROR: Error loading prisma.config.ts` and runs with its Prisma plugin
       # switched off. That went unnoticed because knip exits 0 on a config
       # error; scripts/lint-knip.mjs now fails on it. Nothing here connects --
-      # this is the same load-time placeholder the db:generate steps use.
+      # DATABASE_URL is only a load-time placeholder.
       - run: pnpm lint
         env:
           DATABASE_URL: postgresql://build:build@localhost:5432/build
@@ -202,9 +202,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
-        env:
-          DATABASE_URL: postgresql://build:build@localhost:5432/build
       - run: pnpm typecheck
 
   migrate-check:
@@ -229,7 +226,16 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
+      # lib/zenstack is generated from schema.prisma and committed, so no other job
+      # generates it. A schema edit without `pnpm db:generate` fails here.
+      - name: Verify the generated client matches schema.prisma
+        run: |
+          pnpm db:generate
+          if [ -n "$(git status --porcelain lib/zenstack)" ]; then
+            git diff --stat lib/zenstack
+            echo "::error::lib/zenstack is stale. Run pnpm db:generate and commit the result."
+            exit 1
+          fi
       - name: Apply committed migrations to a fresh DB
         run: pnpm db:deploy
       - name: Verify schema.prisma has no uncommitted drift vs the deployed DB
@@ -259,9 +265,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
-        env:
-          DATABASE_URL: postgresql://build:build@localhost:5432/build
       # Collect a coverage blob (no per-job threshold enforcement — this job
       # sees only unit coverage, which is below the combined floor by design).
       # `--reporter=blob` does NOT suppress thresholds in Vitest 4, so override
@@ -305,9 +308,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
-        env:
-          DATABASE_URL: postgresql://build:build@localhost:5432/build
       # Testcontainers pulls its images mid-run, anonymously and with no retry,
       # so one Docker Hub hiccup failed whole files (a 500 on the Meili
       # manifest, a 404 "No such image" on pgvector). Pull them here, with
@@ -422,7 +422,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
       - run: pnpm db:deploy
       - run: pnpm db:seed
       # No `--with-deps`. Playwright always adds a `tools` group to it (xvfb +
@@ -530,7 +529,6 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           require-lockfile: true
-      - run: pnpm db:generate
       - run: pnpm db:deploy
       - run: pnpm db:seed
       # No `--with-deps`: see the same step in e2e.

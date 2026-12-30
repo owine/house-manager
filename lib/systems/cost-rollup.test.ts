@@ -1,8 +1,8 @@
-import { Prisma } from '@prisma/client';
+import { Decimal } from 'decimal.js';
 import { describe, expect, it } from 'vitest';
 import { computeCostRollup } from './cost-rollup';
 
-const D = (n: string | number) => new Prisma.Decimal(n);
+const D = (n: string | number) => new Decimal(n);
 
 describe('computeCostRollup', () => {
   it('sums two priced active components with no installCost', () => {

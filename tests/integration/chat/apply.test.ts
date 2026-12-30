@@ -1,6 +1,7 @@
-import type { ChatProposalKind, ChatProposalStatus, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { enqueueItemRenameCascade } from '@/lib/rename-cascade';
+import type { ChatProposalKind, ChatProposalStatus } from '@/lib/zenstack/models';
 import { signInAs } from '../ai/_mock-auth';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from '../helpers';
 
@@ -124,9 +125,9 @@ async function createProposal(opts: {
       kind: opts.kind,
       targetType: opts.targetType ?? null,
       targetId: opts.targetId ?? null,
-      payload: opts.payload as Prisma.InputJsonValue,
+      payload: opts.payload as JsonValue,
       baseUpdatedAt: opts.baseUpdatedAt ?? null,
-      beforeSnapshot: (opts.beforeSnapshot as Prisma.InputJsonValue) ?? undefined,
+      beforeSnapshot: (opts.beforeSnapshot as JsonValue) ?? undefined,
       status: opts.status ?? 'PENDING',
     },
   });

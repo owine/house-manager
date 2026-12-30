@@ -5,8 +5,8 @@ Self-hosted home information manager. See `superpowers/specs/2026-04-26-house-ma
 ## Stack
 
 - Next.js 16 (App Router, RSC) + TypeScript 7 (strict) — see [TypeScript toolchain](#typescript-toolchain)
-- Auth.js v5 with Authelia OIDC (database session strategy via Prisma adapter)
-- Prisma 7 + Postgres 19 + pgvector
+- Auth.js v5 with Authelia OIDC (database session strategy via `@auth/prisma-adapter`)
+- ZenStack 3 (Prisma's query API on Kysely) + Postgres 19 + pgvector; Prisma 7 CLI for migrations
 - Meilisearch 1.42 (unified `house` index across items, vendors, notes, services, reminders, attachments)
 - pg-boss 12 worker (reminders tick, notify, search-index sync, thumbnails)
 - Biome 2 (lint + format), Vitest 4 (unit + integration via Testcontainers), Playwright (E2E with mock OIDC)
@@ -229,7 +229,9 @@ You don't pass these at runtime — they're baked into the image at build time.
 | `pnpm test:integration` | Vitest + Testcontainers (real Postgres + Meilisearch) |
 | `pnpm test:e2e` | Playwright E2E with mock OIDC |
 | `pnpm verify` | lint + typecheck + test:unit (run before pushing) |
-| `pnpm db:generate` / `db:migrate` / `db:deploy` / `db:seed` | Prisma |
+| `pnpm db:generate` | Regenerate `lib/zenstack` from `prisma/schema.prisma` (ZenStack; commit the result) |
+| `pnpm db:migrate` / `db:deploy` | Prisma Migrate |
+| `pnpm db:seed` | Seed data |
 
 ## TypeScript toolchain
 

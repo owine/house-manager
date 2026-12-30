@@ -1,7 +1,8 @@
-import type { PartKind, Prisma } from '@prisma/client';
+import type { Decimal } from 'decimal.js';
 import { isReservedMetadataKey, visibleMetadataEntries } from '@/lib/metadata/reserved-keys';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
 import type { CalendarDate } from '@/lib/time/tz';
+import type { PartKind } from '@/lib/zenstack/models';
 
 // Canonical text builders for each entity type. The output is what gets
 // embedded by Voyage AND what the Ask LLM sees as context. Two design rules:
@@ -104,7 +105,7 @@ function fmtDate(d: Date | null | undefined): string | null {
 /**
  * A money column as it can actually arrive here.
  *
- * `@db.Decimal` columns come back from the pg adapter as `Prisma.Decimal`
+ * `@db.Decimal` columns come back from the pg adapter as `Decimal`
  * **objects**, not numbers or strings. The previous signature admitted only
  * `number | string`, and every call site cast the Decimal away with
  * `as unknown as number | string | null` — so the compiler was satisfied while
@@ -114,11 +115,11 @@ function fmtDate(d: Date | null | undefined): string | null {
  * was missing its price or cost line entirely. Nothing errored; the line just
  * never appeared, so Ask could not answer "how much did the fridge cost".
  */
-type MoneyLike = number | string | Prisma.Decimal | null | undefined;
+type MoneyLike = number | string | Decimal | null | undefined;
 
 function fmtMoney(n: MoneyLike): string | null {
   if (n === null || n === undefined || n === '') return null;
-  // `String()` covers all three shapes: Prisma.Decimal has a faithful
+  // `String()` covers all three shapes: Decimal has a faithful
   // toString, and number/string pass through unchanged.
   const num = typeof n === 'number' ? n : Number(String(n));
   if (!Number.isFinite(num)) return null;

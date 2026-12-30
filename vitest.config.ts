@@ -47,7 +47,14 @@ export default defineConfig(({ mode }) => ({
       // lcov feeds the Codecov upload in CI's `coverage` job (coverage/lcov.info).
       reporter: ['text', 'json', 'html', 'lcov'],
       include: ['lib/**', 'worker/**', 'components/**', 'app/api/**'],
-      exclude: ['**/*.test.ts', '**/*.test.tsx', '**/*.d.ts', '**/*.config.*', '**/*.md'],
+      exclude: [
+        'lib/zenstack/**',
+        '**/*.test.ts',
+        '**/*.test.tsx',
+        '**/*.d.ts',
+        '**/*.config.*',
+        '**/*.md',
+      ],
       // Measured minus 2, rounded down (71.68 / 62.65 / 64.8 / 73.26 when last
       // raised). The floor only ratchets up: never lower it to pass CI.
       thresholds: {

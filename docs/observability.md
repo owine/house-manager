@@ -56,7 +56,7 @@ Source-map upload has its own **build-time** settings; see [Source maps](#source
 - **No query strings in browser stack frames.** Inline browser code is attributed to the page URL; `scrubEvent` strips the query from each frame's `abs_path`/`filename`.
 - **No trace headers on outgoing requests.** `tracePropagationTargets: []`. Without it the SDK adds `sentry-trace` and `baggage` (which includes the DSN's public key) to every outgoing call, to Voyage, Anthropic, ForwardEmail, Web Push and the monitors, even at `tracesSampleRate: 0`.
 
-**What does still reach Sentry: PII embedded in an error's own message.** Scrubbing here is the same posture as the logs (`lib/log-scrub.ts`): it masks secret-*shaped* strings (tokens, connection-string passwords, API keys) and query strings, not arbitrary personal data. A Prisma validation error, for example, prints the call's arguments in its message — names, IDs, whatever was passed — and none of that is scrubbed, because it isn't secret-shaped. Don't rely on this pipeline to keep PII out of GlitchTip; keep it out of error messages instead.
+**What does still reach Sentry: PII embedded in an error's own message.** Scrubbing here is the same posture as the logs (`lib/log-scrub.ts`): it masks secret-*shaped* strings (tokens, connection-string passwords, API keys) and query strings, not arbitrary personal data. A Postgres `invalid input syntax` error, for example, quotes the bad value in its message, and that is not scrubbed, because it isn't secret-shaped. (Bound query parameters and row contents are removed from database errors at the source, in `lib/db-client.ts`.) Don't rely on this pipeline to keep PII out of GlitchTip; keep it out of error messages instead.
 
 ## Dead-man monitors
 

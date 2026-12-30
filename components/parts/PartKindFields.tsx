@@ -1,5 +1,4 @@
 'use client';
-import type { PartKind } from '@prisma/client';
 import { useFormContext } from 'react-hook-form';
 import { z } from 'zod';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -16,6 +15,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import { visibleMetadataEntries } from '@/lib/metadata/reserved-keys';
 import { partKindSchemaFor } from '@/lib/parts/kinds';
+import type { PartKind } from '@/lib/zenstack/models';
 
 type Props = { kind: PartKind };
 

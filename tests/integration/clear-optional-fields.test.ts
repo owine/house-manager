@@ -1,3 +1,4 @@
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { signInAs } from './ai/_mock-auth';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
@@ -130,7 +131,11 @@ describe('updateSystem', () => {
 describe('updateSystem: install date and cost', () => {
   it('clears both when sent as null (what the form sends for a cleared input)', async () => {
     const s = await ctx.prisma.system.create({
-      data: { name: 'HVAC', installDate: new Date(Date.UTC(2024, 2, 1)), installCost: 4500 },
+      data: {
+        name: 'HVAC',
+        installDate: new Date(Date.UTC(2024, 2, 1)),
+        installCost: new Decimal(4500),
+      },
     });
     const r = await systems.updateSystem({
       id: s.id,
@@ -173,7 +178,7 @@ describe('updateServiceRecord', () => {
   it('clears cost when sent as null, rather than coercing it to 0', async () => {
     const rec = await ctx.prisma.serviceRecord.update({
       where: { id: (await seed()).id },
-      data: { cost: 120 },
+      data: { cost: new Decimal(120) },
     });
     const r = await serviceRecords.updateServiceRecord({
       id: rec.id,

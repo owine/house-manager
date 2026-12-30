@@ -13,14 +13,14 @@
 // That link is the entire subject of #304, so it gets its own tests here.
 // Do not delete these as "redundant" with the unit tests above — they are the
 // only tests that would have caught #304 itself.
-import type { Category } from '@prisma/client';
+
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
 import { metadataSchemaFor } from '@/lib/categories';
 import type { CreateItemInput } from '@/lib/items/schema';
 import type { ActionResult } from '@/lib/result';
+import type { Category } from '@/lib/zenstack/models';
 import { ItemForm } from './ItemForm';
 
 vi.mock('next/navigation', () => ({

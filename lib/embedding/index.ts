@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import type { EmbeddingEntityType } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { getHouseTimezone } from '@/lib/house-profile/queries';
 import { getLogger } from '@/lib/logger';
 import { startOfDayUtc } from '@/lib/time/tz';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 import {
   canonicalizeAttachment,
   canonicalizeChecklistItem,
@@ -39,7 +39,7 @@ export type EmbedEntityResult = {
  * `{ status: 'deleted' }`.
  *
  * All vector writes go through `$executeRaw` with an explicit `::vector(1024)`
- * cast because Prisma's `Unsupported` type can't be the target of a
+ * cast because an `Unsupported` column can't be the target of a
  * `createMany`. The transaction wraps the delete + per-chunk insert so a
  * partial failure doesn't leave stale rows.
  */
@@ -136,7 +136,7 @@ function sha256(s: string): string {
 
 // Minimal cuid-ish ID generator for inserted rows. Using crypto.randomUUID
 // would also work but keeps the existing cuid-style id format consistent
-// with the rest of the schema. Prisma's default `cuid()` runs in the
+// with the rest of the schema. The schema's default `cuid()` runs in the
 // client at insert time but `$executeRaw` bypasses that.
 function cuid(): string {
   const t = Date.now().toString(36);

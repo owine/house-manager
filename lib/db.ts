@@ -1,29 +1,12 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
-import { applyPrismaExtensions } from './prisma-extensions';
+import { createDbClient, type DbClient } from './db-client';
 
-function createPrismaClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-  return applyPrismaExtensions(new PrismaClient({ adapter, log: ['warn', 'error'] }));
-}
+export type { TransactionClient } from './db-client';
 
-// The extended client is a different type from PrismaClient; deriving it from the
-// factory keeps the extensions' typing intact rather than erasing it.
-type ExtendedPrismaClient = ReturnType<typeof createPrismaClient>;
+const globalForPrisma = globalThis as unknown as { prisma?: DbClient };
 
-/**
- * The transaction-scoped client `prisma.$transaction(fn)` hands its callback.
- *
- * Helpers that take a `tx` must use this rather than `Prisma.TransactionClient`
- * — that one describes the *unextended* client and is not assignable from the
- * one `applyPrismaExtensions` produces. Derived here, next to the client it
- * belongs to, so the extraction has one home to update.
- */
-export type TransactionClient = Parameters<Parameters<ExtendedPrismaClient['$transaction']>[0]>[0];
-
-const globalForPrisma = globalThis as unknown as { prisma?: ExtendedPrismaClient };
-
-export const prisma: ExtendedPrismaClient = globalForPrisma.prisma ?? createPrismaClient();
+// Still called `prisma`: ZenStack keeps Prisma's query API, so the call sites did
+// not change when the client underneath did.
+export const prisma: DbClient = globalForPrisma.prisma ?? createDbClient(process.env.DATABASE_URL);
 
 if (process.env.NODE_ENV !== 'production') {
   globalForPrisma.prisma = prisma;

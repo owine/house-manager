@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -71,6 +72,7 @@ export async function createWarranty(input: unknown): Promise<ActionResult<{ id:
   const warranty = await prisma.warranty.create({
     data: {
       ...rest,
+      cost: toDecimal(rest.cost),
       targets: { create: targetsToCreateData(targets) },
     },
   });

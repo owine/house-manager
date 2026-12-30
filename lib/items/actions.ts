@@ -1,10 +1,11 @@
 'use server';
-import type { VendorRole } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { auth } from '@/lib/auth';
 import { metadataSchemaFor } from '@/lib/categories';
 import { prisma } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { freeformMetadataSchema } from '@/lib/metadata/freeform';
 import { withStoredReservedMetadata } from '@/lib/metadata/reserved-keys';
@@ -12,6 +13,7 @@ import { enqueueItemRenameCascade } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
 import { vendorLinkSchema } from '@/lib/vendor-links/schema';
+import type { VendorRole } from '@/lib/zenstack/models';
 import { createItemSchema, updateItemSchema } from './schema';
 
 /**
@@ -91,7 +93,12 @@ export async function createItem(input: unknown): Promise<ActionResult<{ id: str
 
   const { categorySlug, metadata, ...rest } = parsed.data;
   const item = await prisma.item.create({
-    data: { ...rest, categoryId: category.id, metadata: metadataResult.data as object },
+    data: {
+      ...rest,
+      categoryId: category.id,
+      purchasePrice: toDecimal(rest.purchasePrice),
+      metadata: metadataResult.data as JsonValue,
+    },
   });
   await enqueueSearchIndex('item', item.id, 'upsert');
   await enqueueEmbed('ITEM', item.id);

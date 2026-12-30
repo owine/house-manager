@@ -4,6 +4,7 @@ import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { Decimal } from 'decimal.js';
 import { Client } from 'pg';
 import { PgBoss } from 'pg-boss';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -100,7 +101,7 @@ async function seedRepresentativeRows(): Promise<void> {
       categoryId: category.id,
       systemId,
       purchaseDate: calDaysOut(-400),
-      purchasePrice: '1299.00',
+      purchasePrice: new Decimal('1299.00'),
       metadata: { capacityGallons: 50 },
     },
   });
@@ -136,7 +137,7 @@ async function seedRepresentativeRows(): Promise<void> {
       summary: 'Annual flush',
       performedOn: calDaysOut(-30),
       vendorId: vendor.id,
-      cost: '149.00',
+      cost: new Decimal('149.00'),
       targets: {
         create: [{ itemId: item.id }, { systemId }, { partId: 'seed-part-air-filter' }],
       },

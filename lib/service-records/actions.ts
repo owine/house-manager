@@ -2,6 +2,7 @@
 import { revalidatePath } from 'next/cache';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { emptyToNull } from '@/lib/forms/empty-to-null';
 import { detachEmailOwnedAttachments } from '@/lib/incoming-email/create-service-record';
@@ -108,6 +109,7 @@ export async function createServiceRecord(input: unknown): Promise<ActionResult<
   const record = await prisma.serviceRecord.create({
     data: {
       ...rest,
+      cost: toDecimal(rest.cost),
       targets: { create: targetsToCreateData(targets) },
     },
   });
@@ -152,7 +154,11 @@ export async function updateServiceRecord(input: unknown): Promise<ActionResult<
   // ignore — leaving the prior vendorId in place. Explicitly null it out, but
   // only when this update actually sets selfPerformed (partial updates that
   // omit selfPerformed must not touch vendorId).
-  const updateData = data.selfPerformed === true ? { ...data, vendorId: null } : data;
+  const updateData = {
+    ...data,
+    cost: toDecimal(data.cost),
+    ...(data.selfPerformed === true && { vendorId: null }),
+  };
 
   // Hoisted out of the transaction so the pre-update targets can also be
   // revalidated below — a target the user just removed still needs its page

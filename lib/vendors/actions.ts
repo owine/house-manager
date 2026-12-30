@@ -73,7 +73,7 @@ export async function updateVendor(input: unknown): Promise<ActionResult<{ id: s
  * Legacy delete entry-point. The UI now uses `tryDeleteVendor` + the mediated
  * resolution flows (convert-to-freeform, delete-with-links). This thin wrapper
  * is kept for any non-UI callers (tests, future scripts) and delegates to
- * `tryDeleteVendor` so it can never surface a raw P2003 on linked vendors.
+ * `tryDeleteVendor` so it can never surface a raw FK violation on linked vendors.
  */
 export async function deleteVendor(id: string): Promise<TryDeleteVendorResult> {
   return tryDeleteVendor(id);
@@ -96,10 +96,6 @@ export async function tryDeleteVendor(vendorId: string): Promise<TryDeleteVendor
     revalidatePath('/systems');
     return { ok: true };
   } catch (err) {
-    // pg18 emits SQLSTATE 23001 (restrict_violation) for RESTRICT-mode FKs and
-    // @prisma/adapter-pg has never mapped it to P2003. The shape of the
-    // unmapped error moved between 7.8.0 and 7.9.0, so the detection lives in
-    // lib/db-errors.ts and reads every known location — see the notes there.
     if (isFkViolation(err)) {
       const [itemCount, systemCount] = await Promise.all([
         prisma.itemVendor.count({ where: { vendorId } }),
@@ -115,7 +111,7 @@ export async function tryDeleteVendor(vendorId: string): Promise<TryDeleteVendor
  * Resolution flow A: copy `vendor.name` into each linked ItemVendor /
  * SystemVendor row's `freeformName`, null its `vendorId`, then delete the
  * vendor. The XOR CHECK is satisfied at every intermediate state because
- * Prisma sends both column updates in a single UPDATE statement.
+ * the client sends both column updates in a single UPDATE statement.
  */
 export async function convertVendorLinksToFreeform(
   vendorId: string,

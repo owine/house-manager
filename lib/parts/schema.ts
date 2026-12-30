@@ -1,8 +1,7 @@
-import type { PartKind } from '@prisma/client';
 import { z } from 'zod';
-
 import { httpUrlSchema } from '@/lib/http-url';
 import { freeformMetadataSchema } from '@/lib/metadata/freeform';
+import type { PartKind } from '@/lib/zenstack/models';
 
 import { partKindSchemaFor } from './kinds';
 

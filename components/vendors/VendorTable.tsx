@@ -1,4 +1,3 @@
-import type { Vendor } from '@prisma/client';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import {
@@ -9,6 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import type { Vendor } from '@/lib/zenstack/models';
 
 type VendorWithCount = Vendor & { _count: { serviceRecords: number } };
 

@@ -3,7 +3,7 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 House Manager — a self-hosted home information manager. Next.js 16 (App Router, RSC) +
-Prisma 7 / Postgres 19 + pgvector, Meilisearch, and a pg-boss worker.
+ZenStack 3 / Postgres 19 + pgvector, Meilisearch, and a pg-boss worker.
 
 Full docs live in [`docs/README.md`](docs/README.md) (stack, env vars, production),
 [`docs/TESTING.md`](docs/TESTING.md), [`docs/observability.md`](docs/observability.md),
@@ -27,6 +27,7 @@ pnpm test:integration     # tests/integration — real Postgres via Testcontaine
 pnpm test:e2e:local       # full Playwright suite w/ env wrapper + mock OIDC
 pnpm test:local           # umbrella pre-merge: unit → integration → e2e → coverage floor
 
+pnpm db:generate          # regenerate lib/zenstack from schema.prisma; commit the result
 pnpm db:migrate           # prisma migrate dev
 pnpm db:seed
 ```
@@ -60,12 +61,31 @@ The floor only ratchets up.
 
 ## Architecture
 
+**The database client is ZenStack 3, called `prisma`.** It keeps Prisma's query API, so
+Prisma's docs apply to queries. `prisma/schema.prisma` is the one schema: the Prisma 7 CLI
+runs migrations from it, and `pnpm db:generate` turns it into `lib/zenstack/` (committed,
+never edited; CI's `migrate-check` fails when it is stale). What differs from Prisma:
+
+- Import row and enum types from `@/lib/zenstack/models`, input types from
+  `@/lib/zenstack/input`, `DbNull`/`JsonValue` from `@zenstackhq/orm`, and `sql` from
+  `@zenstackhq/orm/helpers` (`sql.join` takes a fragment as separator, not a string).
+- Money columns accept only a `Decimal` on write: wrap the value in `toDecimal`
+  (`lib/decimal.ts`). `_sum` and friends return a plain `number`.
+- Errors have no `P20xx` codes. Use `isUniqueViolation` / `isFkViolation`
+  (`lib/db-errors.ts`).
+- Interactive transactions have no timeout (Prisma's was 5 s).
+- Never run `zen migrate` or `zen db`; they are not wired to our migrations.
+
+`lib/db-client.ts` builds every client, tests and seed included. It reads `timestamp` and
+`date` as UTC, strips row values from database errors, and survives a dropped connection.
+Don't construct a client any other way.
+
 **Feature-module convention.** Every domain follows the same triple under `lib/<feature>/`:
 
 | File | Contains |
 |---|---|
 | `schema.ts` | Zod only. `create<X>Schema`, `update<X>Schema = create.partial().extend({ id })`, `Create<X>Input` type. Colocated `schema.test.ts`. |
-| `queries.ts` | Read-only Prisma. **No `'use server'`, no `auth()`.** Takes `ListParams` from `@/lib/url-params`, returns `{ <plural>, total }`. |
+| `queries.ts` | Read-only database queries. **No `'use server'`, no `auth()`.** Takes `ListParams` from `@/lib/url-params`, returns `{ <plural>, total }`. |
 | `actions.ts` | `'use server'` mutations. |
 
 There is no `types.ts` and no barrel `index.ts`. Server components import `queries.ts`
@@ -304,15 +324,9 @@ resolves at config *load* time, so without that line every `db:*` command dies w
 That regression arrived with the Prisma 6 -> 7 upgrade (`28066ac`, 2026-05-04) — 6 loaded
 `.env` for you — and then hid behind two independent masks:
 
-1. `node_modules/.prisma/client` persists, so nothing re-runs `generate` until something
-   rebuilds `node_modules`.
-2. CI sets `DATABASE_URL` as a **job-level env** in every Prisma job, so CI cannot
-   reproduce it.
-
-It therefore only bites on a fresh clone or after a lockfile-drift auto-install — and it
-bites as the *entire* integration suite failing with `Cannot find module
-'.prisma/client/default'`, with the repair command (`pnpm db:generate`) broken too. If you
-ever see that module error, the cause is env loading, not a corrupt install.
+1. The generated client persisted in `node_modules`, so nothing re-ran the CLI.
+2. CI sets `DATABASE_URL` as a **job-level env** in every job that runs the Prisma CLI, so
+   CI cannot reproduce it.
 
 Use `process.loadEnvFile()`, not `dotenv`: `engines.node` is pinned well past the 20.12
 that added it, so the builtin needs no feature check, and it does **not** overwrite
@@ -337,8 +351,8 @@ day rather than rejecting it.
 
 Two defenses exist, and both need maintaining when you add a `@db.Date` column:
 
-1. The branded `CalendarDate` type, applied once at the DB boundary by a Prisma result
-   extension in `lib/prisma-extensions.ts`. Add new date columns to that branding map.
+1. The branded `CalendarDate` type, applied once at the DB boundary by the types-only
+   `calendarDateBrand` plugin in `lib/db-client.ts`. Add new date columns to that map.
 2. The runtime write guard in `lib/calendar-date-guard.ts`, which recurses into nested
    relation writes (`reminder.create({ data: { targets: { create: [{ nextDueOn }] } } })`
    is exactly how targets are made). Add new columns to `CALENDAR_DATE_FIELDS`;

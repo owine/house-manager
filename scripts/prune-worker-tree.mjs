@@ -17,15 +17,7 @@ const BOOT_TOOLS = ['tsx', 'prisma'];
 // Asserted present AFTER pruning, by stat-ing the resulting tree — not by
 // testing membership of the computed root set, which would be vacuous for tsx
 // and prisma (they are hardcoded roots above).
-const SENTINELS = [
-  'tsx',
-  'prisma',
-  '@prisma/client',
-  '@prisma/adapter-pg',
-  'pg-boss',
-  'sharp',
-  'react-dom',
-];
+const SENTINELS = ['tsx', 'prisma', '@zenstackhq/orm', 'pg', 'pg-boss', 'sharp', 'react-dom'];
 
 // typescript is deliberately NOT a sentinel. It once was, on the belief that
 // the Prisma CLI needs it to read prisma.config.ts at web boot. It does not:

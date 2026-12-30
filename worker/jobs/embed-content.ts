@@ -1,8 +1,8 @@
-import type { EmbeddingEntityType } from '@prisma/client';
 import { embedEntity } from '@/lib/embedding';
 import { VoyageRetryableError } from '@/lib/embedding/voyage';
 import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 
 const log = getLogger('worker.embed-content');
 
