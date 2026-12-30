@@ -212,6 +212,26 @@ describe('applyProposal — part kinds', () => {
     });
   });
 
+  it('leaves the cost alone when UPDATE_PART does not mention it', async () => {
+    const existing = await seedPart();
+    const proposal = await createProposal({
+      kind: 'UPDATE_PART',
+      targetType: 'PART',
+      targetId: existing.id,
+      baseUpdatedAt: existing.updatedAt,
+      payload: {
+        kind: 'UPDATE_PART',
+        partId: existing.id,
+        location: { value: 'Garage', source: 'user' },
+      },
+    });
+
+    expect((await applyProposal(proposal.id)).ok).toBe(true);
+    const part = await ctx.prisma.part.findUniqueOrThrow({ where: { id: existing.id } });
+    expect(part.location).toBe('Garage');
+    expect(part.typicalCost?.toFixed(2)).toBe('4.50');
+  });
+
   it('marks UPDATE_PART STALE when baseUpdatedAt no longer matches', async () => {
     const existing = await seedPart();
     const proposal = await createProposal({

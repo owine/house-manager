@@ -407,6 +407,7 @@ export async function buildDocument(kind: SearchKind, id: string): Promise<Searc
           notes: true,
           updatedAt: true,
           targets: {
+            orderBy: { id: 'asc' },
             select: {
               item: { select: { id: true, name: true } },
               system: { select: { id: true, name: true } },
@@ -447,6 +448,7 @@ export async function buildDocument(kind: SearchKind, id: string): Promise<Searc
           description: true,
           updatedAt: true,
           targets: {
+            orderBy: { id: 'asc' },
             select: { item: { select: { id: true, name: true } } },
           },
         },
@@ -513,7 +515,7 @@ export async function buildDocument(kind: SearchKind, id: string): Promise<Searc
           name: true,
           description: true,
           updatedAt: true,
-          items: { select: { title: true } },
+          items: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { title: true } },
         },
       });
       return row ? toDocument('checklist', row) : null;
@@ -533,6 +535,7 @@ export async function buildDocument(kind: SearchKind, id: string): Promise<Searc
           metadata: true,
           updatedAt: true,
           links: {
+            orderBy: { id: 'asc' },
             select: {
               item: { select: { id: true, name: true } },
               system: { select: { id: true, name: true } },

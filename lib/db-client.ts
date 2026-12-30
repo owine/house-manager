@@ -9,7 +9,7 @@ import { PostgresDialect } from '@zenstackhq/orm/dialects/postgres';
 import { Pool, types } from 'pg';
 import { assertCalendarDateWrite } from './calendar-date-guard';
 import { getLogger } from './logger';
-import { asCalendarDate, type CalendarDate } from './time/tz';
+import type { CalendarDate } from './time/tz';
 import { schema } from './zenstack/schema';
 
 /**
@@ -112,78 +112,28 @@ const errorsWithoutValues = definePlugin(schema, {
   },
 });
 
-/** Brand a nullable `date` column. */
-const brandNullable = (d: Date | null): CalendarDate | null => (d ? asCalendarDate(d) : null);
+/** A result-type override for one column, in the shape ZenStack's plugins use. */
+type Branded<T> = { needs: Record<never, never>; compute: () => T };
 
 /**
- * TYPES ONLY: this plugin is never installed. It brands the calendar-date columns
- * as CalendarDate in the client's result types, so the type flows from the
- * database into the app instead of being re-asserted (or forgotten) at every one
- * of ~30 read sites.
+ * Brands the calendar-date columns as CalendarDate in the client's result types,
+ * so the type flows from the database into the app instead of being re-asserted
+ * (or forgotten) at every one of ~30 read sites. Add new `@db.Date` columns here.
  *
- * ZenStack refuses at runtime to redefine a real column. Nothing is lost: the
- * DATE parser above only ever yields UTC midnight.
+ * Types only. ZenStack refuses at runtime to redefine a real column, and there is
+ * nothing to do at runtime: the DATE parser above only ever yields UTC midnight.
  */
-const calendarDateBrand = definePlugin(schema, {
-  id: 'calendar-date-brand',
-  result: {
-    reminderTarget: {
-      nextDueOn: {
-        needs: { nextDueOn: true },
-        compute: ({ nextDueOn }) => asCalendarDate(nextDueOn),
-      },
-    },
-    warranty: {
-      startsOn: {
-        needs: { startsOn: true },
-        compute: ({ startsOn }) => asCalendarDate(startsOn),
-      },
-      endsOn: { needs: { endsOn: true }, compute: ({ endsOn }) => asCalendarDate(endsOn) },
-    },
-    serviceRecord: {
-      performedOn: {
-        needs: { performedOn: true },
-        compute: ({ performedOn }) => asCalendarDate(performedOn),
-      },
-    },
-    item: {
-      purchaseDate: {
-        needs: { purchaseDate: true },
-        compute: ({ purchaseDate }) => brandNullable(purchaseDate),
-      },
-    },
-    system: {
-      installDate: {
-        needs: { installDate: true },
-        compute: ({ installDate }) => brandNullable(installDate),
-      },
-    },
-    checklist: {
-      nextDueOn: {
-        needs: { nextDueOn: true },
-        compute: ({ nextDueOn }) => brandNullable(nextDueOn),
-      },
-    },
-    itemVendor: {
-      contractEndsOn: {
-        needs: { contractEndsOn: true },
-        compute: ({ contractEndsOn }) => brandNullable(contractEndsOn),
-      },
-    },
-    systemVendor: {
-      contractEndsOn: {
-        needs: { contractEndsOn: true },
-        compute: ({ contractEndsOn }) => brandNullable(contractEndsOn),
-      },
-    },
-    incomingEmail: {
-      aiExtractedPerformedOn: {
-        needs: { aiExtractedPerformedOn: true },
-        compute: ({ aiExtractedPerformedOn }) => brandNullable(aiExtractedPerformedOn),
-      },
-    },
-  },
-});
+type CalendarDateColumns = {
+  reminderTarget: { nextDueOn: Branded<CalendarDate> };
+  warranty: { startsOn: Branded<CalendarDate>; endsOn: Branded<CalendarDate> };
+  serviceRecord: { performedOn: Branded<CalendarDate> };
+  item: { purchaseDate: Branded<CalendarDate | null> };
+  system: { installDate: Branded<CalendarDate | null> };
+  checklist: { nextDueOn: Branded<CalendarDate | null> };
+  itemVendor: { contractEndsOn: Branded<CalendarDate | null> };
+  systemVendor: { contractEndsOn: Branded<CalendarDate | null> };
+  incomingEmail: { aiExtractedPerformedOn: Branded<CalendarDate | null> };
+};
 
 function createGuardedClient(connectionString: string | undefined) {
   return new ZenStackClient(schema, {
@@ -194,10 +144,12 @@ function createGuardedClient(connectionString: string | undefined) {
     .$use(errorsWithoutValues);
 }
 
-const withBrand = (client: ReturnType<typeof createGuardedClient>) =>
-  client.$use(calendarDateBrand);
+type WithCalendarDates<Client> =
+  Client extends ClientContract<infer S, infer O, infer Q, infer M, infer R>
+    ? ClientContract<S, O, Q, M, R & CalendarDateColumns>
+    : never;
 
-export type DbClient = ReturnType<typeof withBrand>;
+export type DbClient = WithCalendarDates<ReturnType<typeof createGuardedClient>>;
 
 /**
  * The transaction-scoped client `prisma.$transaction(fn)` hands its callback.

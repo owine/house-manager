@@ -72,6 +72,7 @@ export async function handleNotify(
       description: true,
       active: true,
       targets: {
+        orderBy: { id: 'asc' },
         select: {
           nextDueOn: true,
           item: { select: { id: true, name: true, systemId: true } },

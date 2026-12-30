@@ -30,7 +30,7 @@ async function findAndProject(
       system: { select: { id: true, name: true } },
       part: { select: { id: true, name: true } },
     },
-    orderBy: { nextDueOn: sort },
+    orderBy: [{ nextDueOn: sort }, { id: 'asc' }],
   });
   // `nextDueOn` is a calendar date at UTC midnight, so the day count must be
   // taken against the start of the *house* day -- also UTC midnight. Both

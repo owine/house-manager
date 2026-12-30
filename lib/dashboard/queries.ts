@@ -45,6 +45,7 @@ export async function recentActivity(limit = 10): Promise<ActivityEvent[]> {
         summary: true,
         createdAt: true,
         targets: {
+          orderBy: { id: 'asc' },
           select: {
             id: true,
             itemId: true,

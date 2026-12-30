@@ -28,11 +28,12 @@ export async function listServiceRecords(params: ListParams) {
   const [records, total] = await Promise.all([
     prisma.serviceRecord.findMany({
       where,
-      orderBy: { performedOn: 'desc' },
+      orderBy: [{ performedOn: 'desc' }, { id: 'asc' }], // id: stable paging
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
       include: {
         targets: {
+          orderBy: { id: 'asc' },
           include: {
             item: { select: { id: true, name: true, systemId: true } },
             system: { select: { id: true, name: true } },
@@ -53,6 +54,7 @@ export async function getServiceRecord(id: string) {
     where: { id },
     include: {
       targets: {
+        orderBy: { id: 'asc' },
         include: {
           item: { select: { id: true, name: true } },
           system: { select: { id: true, name: true } },
@@ -89,9 +91,10 @@ export async function getServiceRecordsForSystem(systemId: string) {
         some: { OR: [{ systemId }, { item: { systemId } }] },
       },
     },
-    orderBy: { performedOn: 'desc' },
+    orderBy: [{ performedOn: 'desc' }, { id: 'asc' }],
     include: {
       targets: {
+        orderBy: { id: 'asc' },
         include: {
           item: { select: { id: true, name: true } },
           system: { select: { id: true, name: true } },

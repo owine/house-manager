@@ -74,6 +74,11 @@ never edited; CI's `migrate-check` fails when it is stale). What differs from Pr
 - Errors have no `P20xx` codes. Use `isUniqueViolation` / `isFkViolation`
   (`lib/db-errors.ts`).
 - Interactive transactions have no timeout (Prisma's was 5 s).
+- Never order a *nested* list by a related record's field
+  (`serviceRecordTargets: { orderBy: { serviceRecord: { performedOn: 'desc' } } }`): ZenStack
+  3.10.5 drops that key. Sort in JS with `newestFirst` (`lib/newest-first.ts`). And give every
+  list read an `orderBy`; without one the order differs from Prisma's.
+- `contains` treats `%` and `_` literally; in Prisma they were wildcards.
 - Never run `zen migrate` or `zen db`; they are not wired to our migrations.
 
 `lib/db-client.ts` builds every client, tests and seed included. It reads `timestamp` and
@@ -352,7 +357,7 @@ day rather than rejecting it.
 Two defenses exist, and both need maintaining when you add a `@db.Date` column:
 
 1. The branded `CalendarDate` type, applied once at the DB boundary by the types-only
-   `calendarDateBrand` plugin in `lib/db-client.ts`. Add new date columns to that map.
+   `CalendarDateColumns` map in `lib/db-client.ts`. Add new date columns to that map.
 2. The runtime write guard in `lib/calendar-date-guard.ts`, which recurses into nested
    relation writes (`reminder.create({ data: { targets: { create: [{ nextDueOn }] } } })`
    is exactly how targets are made). Add new columns to `CALENDAR_DATE_FIELDS`;

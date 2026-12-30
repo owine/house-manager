@@ -29,7 +29,7 @@ export async function listInboxEmails(
       : { archivedAt: { not: null } };
   const rows = await prisma.incomingEmail.findMany({
     where,
-    orderBy: { receivedAt: 'desc' },
+    orderBy: [{ receivedAt: 'desc' }, { id: 'asc' }], // id: stable paging
     skip: opts.skip ?? 0,
     take: opts.take ?? PAGE_DEFAULT,
     select: {
@@ -78,6 +78,7 @@ export async function getInboxEmail(id: string) {
       },
       createdServiceRecord: { select: { id: true, summary: true } },
       targets: {
+        orderBy: { id: 'asc' },
         select: {
           id: true,
           itemId: true,
