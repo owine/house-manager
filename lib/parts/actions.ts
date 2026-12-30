@@ -1,11 +1,11 @@
 'use server';
-import type { PartKind } from '@prisma/client';
-import { Prisma } from '@prisma/client';
+import type { PartKind, Prisma } from '@prisma/client';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { isUniqueViolation } from '@/lib/db-errors';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { freeformMetadataSchema } from '@/lib/metadata/freeform';
 import { withStoredReservedMetadata } from '@/lib/metadata/reserved-keys';
@@ -198,7 +198,7 @@ export async function linkPartToParent(input: unknown): Promise<ActionResult<{ i
     // The `NULLS NOT DISTINCT` unique on (partId, itemId, systemId) makes a
     // repeat link a P2002. Linking something already linked is a no-op the user
     // asked for, not an error to surface.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+    if (isUniqueViolation(error)) {
       const existing = await prisma.partLink.findFirst({
         where: { partId, itemId: itemId ?? null, systemId: systemId ?? null },
         select: { id: true },

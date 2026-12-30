@@ -40,6 +40,10 @@ const FK_VIOLATION_SQLSTATES = new Set(['23001', '23503']);
 export function extractSqlState(err: unknown): string | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
 
+  // ZenStack 3: ORMError carries the driver's code directly.
+  const direct = (err as { dbErrorCode?: unknown }).dbErrorCode;
+  if (typeof direct === 'string') return direct;
+
   // 7.9.0+: PrismaClientKnownRequestError P2039, SQLSTATE nested in meta.
   const meta = (err as { meta?: { driverAdapterError?: { cause?: { code?: unknown } } } }).meta;
   const metaCode = meta?.driverAdapterError?.cause?.code;
@@ -68,4 +72,11 @@ export function isFkViolation(err: unknown): boolean {
 
   const sqlState = extractSqlState(err);
   return sqlState !== undefined && FK_VIOLATION_SQLSTATES.has(sqlState);
+}
+
+/** True when a write lost to an existing row on a unique index or constraint. */
+export function isUniqueViolation(err: unknown): boolean {
+  if (typeof err !== 'object' || err === null) return false;
+  if ((err as { code?: unknown }).code === 'P2002') return true;
+  return extractSqlState(err) === '23505';
 }
