@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { extractSqlState, isFkViolation } from './db-errors';
+import { extractSqlState, isFkViolation, isUniqueViolation } from './db-errors';
 
 // No @prisma/client import: these fixtures are plain objects matching the real
 // error shapes, so this file runs without `prisma generate` having been run.
@@ -90,5 +90,35 @@ describe('isFkViolation', () => {
   it('does not fire on a non-database error', () => {
     expect(isFkViolation(new Error('network down'))).toBe(false);
     expect(isFkViolation(null)).toBe(false);
+  });
+});
+
+/** ZenStack 3 ORMError: the driver's SQLSTATE is on `dbErrorCode`. */
+function zenstackError(dbErrorCode: string) {
+  return Object.assign(new Error('Failed to execute query'), {
+    name: 'ORMError',
+    reason: 'db-query-error',
+    dbErrorCode,
+  });
+}
+
+describe('ZenStack error shape', () => {
+  it('reads the SQLSTATE from dbErrorCode', () => {
+    expect(extractSqlState(zenstackError('23001'))).toBe('23001');
+    expect(isFkViolation(zenstackError('23001'))).toBe(true);
+  });
+});
+
+describe('isUniqueViolation', () => {
+  it('detects P2002 and SQLSTATE 23505', () => {
+    expect(isUniqueViolation({ code: 'P2002' })).toBe(true);
+    expect(isUniqueViolation(zenstackError('23505'))).toBe(true);
+  });
+
+  it('ignores other failures', () => {
+    expect(isUniqueViolation(zenstackError('23001'))).toBe(false);
+    expect(isUniqueViolation({ code: 'P2025' })).toBe(false);
+    expect(isUniqueViolation(new Error('boom'))).toBe(false);
+    expect(isUniqueViolation(null)).toBe(false);
   });
 });

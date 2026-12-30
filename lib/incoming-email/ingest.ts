@@ -1,7 +1,8 @@
 import { createId } from '@paralleldrive/cuid2';
-import { Prisma } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { atomicWrite, removeDir } from '@/lib/attachments/storage';
 import { prisma } from '@/lib/db';
+import { isUniqueViolation } from '@/lib/db-errors';
 import { getEnv } from '@/lib/env';
 import { getLogger } from '@/lib/logger';
 import { enqueueSearchIndex } from '@/lib/search/client';
@@ -139,7 +140,7 @@ export async function ingestIncomingEmail(parsed: ForwardEmailWebhookBody): Prom
     // Nothing we wrote is referenced: either the transaction never ran or it
     // rolled back.
     await Promise.all(writtenDirs.map((dir) => removeDir(env.FILES_DIR, dir).catch(() => {})));
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+    if (isUniqueViolation(err)) {
       // TOCTOU: a concurrent retry of the same Message-ID committed first.
       // Surface the existing row instead of erroring. Its own attachments are
       // on disk; ours were just removed above.
