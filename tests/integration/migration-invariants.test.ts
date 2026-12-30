@@ -35,6 +35,7 @@ describe('migration invariants', () => {
     const indexNames = [
       'sr_targets_record_item_system_part_key',
       'warranty_targets_warrantyId_itemId_systemId_key',
+      'incoming_email_targets_incomingEmailId_itemId_systemId_key',
       'reminder_targets_reminder_item_system_part_key',
       'part_links_partId_itemId_systemId_key',
     ];
@@ -61,6 +62,9 @@ describe('migration invariants', () => {
       'item_vendors_link_xor',
       'system_vendors_link_xor',
       'part_links_parent_xor',
+      'IncomingEmailTarget_parent_xor',
+      'Attachment_storage_xor_link',
+      'Attachment_file_metadata_required',
     ];
 
     for (const constraint of constraints) {
@@ -71,5 +75,20 @@ describe('migration invariants', () => {
         expect(rows).toHaveLength(1);
       });
     }
+  });
+
+  // The operator class is the part that goes missing quietly: with the default
+  // `vector_l2_ops` the index still exists, but `<=>` (cosine) queries cannot
+  // use it and fall back to a sequential scan.
+  it('the embeddings index is ivfflat with the cosine operator class', async () => {
+    const rows = await ctx.prisma.$queryRaw<Array<{ am: string; opclass: string }>>`
+      SELECT am.amname AS am, oc.opcname AS opclass
+      FROM pg_index i
+      JOIN pg_class c ON c.oid = i.indexrelid
+      JOIN pg_am am ON am.oid = c.relam
+      JOIN pg_opclass oc ON oc.oid = i.indclass[0]
+      WHERE c.relname = 'embeddings_embedding_cosine_idx'
+    `;
+    expect(rows).toEqual([{ am: 'ivfflat', opclass: 'vector_cosine_ops' }]);
   });
 });
