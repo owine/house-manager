@@ -79,6 +79,11 @@
       "pinDigests": false
     },
     {
+      "description": "Hold the Prisma CLI on the client's major. Prisma 8 is a different ORM, not an upgrade: there is no @prisma/client 8, and `prisma generate` / `migrate deploy` do not exist in it, so a CLI-only bump fails CI and web boot (#926). 7.x gets fixes until 18 months after 8.0 (about 2028-06). We are moving to ZenStack v3 instead and keep this CLI only for migrations: see docs/superpowers/specs/2026-12-30-orm-evaluation.md. The rule goes away with the CLI.",
+      "matchPackageNames": ["prisma"],
+      "allowedVersions": "<8"
+    },
+    {
       "description": "Collects every `alpine line` dep (depType `alpine-line`, emitted by the :alpine preset for each digest-pinned `image:X.Y.Z-alpineA.B` tag) into the preset's single `alpine line` group. Local name-keyed groups also capture `alpine line` deps: matchPackageNames matches packageName, which a line dep shares with its image, and local packageRules run after every preset. No local group names a line-carrying image today (the `postgres` group once named `postgres` for a pgclient stage, and that stage's line move would have landed on renovate/postgres), so this rule is a guard for the next one. It must stay LAST so the runtime `alpine:` and `node:…-alpineX.Y` tags cross in one PR. Do NOT use a negated matchDepTypes on a name-keyed rule instead: deps with no depType would stop matching it.",
       "matchDepTypes": ["alpine-line"],
       "groupName": "alpine line"
