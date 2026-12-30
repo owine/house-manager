@@ -1,6 +1,5 @@
 'use client';
 
-import type { PartKind } from '@prisma/client';
 import { useMemo, useState, useTransition } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -15,6 +14,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { linkPartToParent } from '@/lib/parts/actions';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
+import type { PartKind } from '@/lib/zenstack/models';
 
 export type PickerPart = {
   id: string;

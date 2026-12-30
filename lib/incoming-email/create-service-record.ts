@@ -1,5 +1,6 @@
-import type { IncomingEmailState, Prisma } from '@prisma/client';
+import type { Decimal } from 'decimal.js';
 import type { TransactionClient } from '@/lib/db';
+import type { IncomingEmailState } from '@/lib/zenstack/models';
 
 /**
  * The single write that turns an inbound email into a draft `ServiceRecord`.
@@ -24,7 +25,7 @@ export type CreateServiceRecordFromEmailInput = {
   vendorId: string | null;
   /** Calendar date — already reduced to UTC midnight by the caller. */
   performedOn: Date;
-  cost?: Prisma.Decimal | null;
+  cost?: Decimal | null;
   summary: string;
   notes: string;
   targets: Array<{ itemId: string | null; systemId: string | null }>;

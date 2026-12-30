@@ -1,3 +1,4 @@
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
@@ -42,7 +43,7 @@ describe('Warranty CRUD', () => {
         startsOn: new Date('2024-01-15'),
         endsOn: new Date('2027-01-15'),
         coverage: 'Parts and labour, excluding cosmetic damage',
-        cost: 249.99,
+        cost: new Decimal(249.99),
         targets: { create: [{ itemId }] },
       },
       include: { targets: true },

@@ -22,7 +22,7 @@
 #   5. docker run Playwright against PLAYWRIGHT_BASE_URL=http://host.docker.internal:3000.
 #      The -v /work/node_modules anonymous volume MASKS the host darwin
 #      node_modules with the image's linux node_modules — without it the
-#      bind-mount overwrites the linux modules and @prisma/client+sharp blow up.
+#      bind-mount overwrites the linux modules and sharp blows up.
 #   6. Forward $@ to `playwright test` so --update-snapshots works.
 #
 # Usage:
@@ -118,7 +118,7 @@ for i in $(seq 1 60); do
   sleep 2
 done
 
-# 5) Build the derived image. Cheap if the lockfile + prisma schema haven't
+# 5) Build the derived image. Cheap if the lockfile hasn't
 # changed (docker layer cache wins). Tag is local-only.
 docker build -f tests/e2e/visual.Dockerfile -t hm-visual .
 

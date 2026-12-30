@@ -1,4 +1,4 @@
-import type { PartKind } from '@prisma/client';
+import type { PartKind } from '@/lib/zenstack/models';
 
 /**
  * Display labels for `PartKind`. Presentation only — the enum members

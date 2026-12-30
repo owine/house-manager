@@ -1,5 +1,8 @@
-import { type EmbeddingEntityType, Prisma } from '@prisma/client';
+import { sql } from '@zenstackhq/orm/helpers';
 import { prisma } from '@/lib/db';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
+
+type SqlFragment = ReturnType<typeof sql>;
 
 /**
  * Is the source of an `embeddings` row still something Ask may answer from?
@@ -31,23 +34,23 @@ import { prisma } from '@/lib/db';
  * deletes a live row; it only makes the sweep more lenient than the writer
  * for that one case.
  */
-const SOURCE_IS_LIVE: Record<EmbeddingEntityType, Prisma.Sql> = {
-  ITEM: Prisma.sql`EXISTS (SELECT 1 FROM items s WHERE s.id = e."entityId" AND s."archivedAt" IS NULL)`,
-  NOTE: Prisma.sql`EXISTS (SELECT 1 FROM notes s WHERE s.id = e."entityId")`,
-  SERVICE_RECORD: Prisma.sql`EXISTS (SELECT 1 FROM service_records s WHERE s.id = e."entityId")`,
-  CHECKLIST_ITEM: Prisma.sql`EXISTS (SELECT 1 FROM "ChecklistItem" s WHERE s.id = e."entityId")`,
-  WARRANTY: Prisma.sql`EXISTS (SELECT 1 FROM warranties s WHERE s.id = e."entityId")`,
+const SOURCE_IS_LIVE: Record<EmbeddingEntityType, SqlFragment> = {
+  ITEM: sql`EXISTS (SELECT 1 FROM items s WHERE s.id = e."entityId" AND s."archivedAt" IS NULL)`,
+  NOTE: sql`EXISTS (SELECT 1 FROM notes s WHERE s.id = e."entityId")`,
+  SERVICE_RECORD: sql`EXISTS (SELECT 1 FROM service_records s WHERE s.id = e."entityId")`,
+  CHECKLIST_ITEM: sql`EXISTS (SELECT 1 FROM "ChecklistItem" s WHERE s.id = e."entityId")`,
+  WARRANTY: sql`EXISTS (SELECT 1 FROM warranties s WHERE s.id = e."entityId")`,
   // An email's attachment counts only while linked to a service record: an
   // inbox-only one is untriaged sender content (extract-attachment-text.ts).
-  ATTACHMENT: Prisma.sql`EXISTS (SELECT 1 FROM attachments s WHERE s.id = e."entityId" AND s."aiIndexable" = true AND (s."incomingEmailId" IS NULL OR s."serviceRecordId" IS NOT NULL))`,
-  PART: Prisma.sql`EXISTS (SELECT 1 FROM parts s WHERE s.id = e."entityId" AND s."archivedAt" IS NULL)`,
+  ATTACHMENT: sql`EXISTS (SELECT 1 FROM attachments s WHERE s.id = e."entityId" AND s."aiIndexable" = true AND (s."incomingEmailId" IS NULL OR s."serviceRecordId" IS NOT NULL))`,
+  PART: sql`EXISTS (SELECT 1 FROM parts s WHERE s.id = e."entityId" AND s."archivedAt" IS NULL)`,
 };
 
-export const LIVE_SOURCE_SQL: Prisma.Sql = Prisma.sql`(CASE e."entityType" ${Prisma.join(
+export const LIVE_SOURCE_SQL: SqlFragment = sql`(CASE e."entityType" ${sql.join(
   (Object.keys(SOURCE_IS_LIVE) as EmbeddingEntityType[]).map(
-    (type) => Prisma.sql`WHEN ${type}::"EmbeddingEntityType" THEN ${SOURCE_IS_LIVE[type]}`,
+    (type) => sql`WHEN ${type}::"EmbeddingEntityType" THEN ${SOURCE_IS_LIVE[type]}`,
   ),
-  ' ',
+  sql` `,
 )} ELSE true END)`;
 
 /**

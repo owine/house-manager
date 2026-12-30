@@ -1,6 +1,5 @@
 'use client';
 
-import type { VendorRole } from '@prisma/client';
 import { Pencil, X } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
@@ -8,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { formatCalendarDate } from '@/lib/format/date';
 import type { CalendarDate } from '@/lib/time/tz';
+import type { VendorRole } from '@/lib/zenstack/models';
 
 export interface VendorLinkRow {
   id: string;

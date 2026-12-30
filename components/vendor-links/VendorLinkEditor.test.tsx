@@ -19,7 +19,7 @@ const VENDORS: VendorOption[] = [
 
 function renderEditor(opts?: {
   value?: VendorLinkInput | null;
-  availableRoles?: import('@prisma/client').VendorRole[];
+  availableRoles?: import('@/lib/zenstack/models').VendorRole[];
 }) {
   const onChange = vi.fn<(next: VendorLinkInput) => void>();
   const utils = render(

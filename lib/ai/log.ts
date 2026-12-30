@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client';
+import { DbNull, type JsonValue } from '@zenstackhq/orm';
 import { prisma } from '@/lib/db';
 import { SYSTEM_PROMPT_VERSION } from './prompts';
 
@@ -24,7 +24,7 @@ export type CreateLogInput = {
   kind: SuggestionKind;
   userPrompt: string | null;
   inventorySnapshotIds: string[];
-  response: Prisma.InputJsonValue | null;
+  response: JsonValue | null;
   errorReason?: string;
   model: string;
   inputTokens?: number;
@@ -87,7 +87,7 @@ export async function createSuggestionLog(input: CreateLogInput) {
     systemPromptVersion: SYSTEM_PROMPT_VERSION,
     userPrompt: input.userPrompt,
     inventorySnapshotIds: input.inventorySnapshotIds,
-    response: input.response ?? Prisma.DbNull,
+    response: input.response ?? DbNull,
     errorReason: input.errorReason ?? null,
     model: input.model,
     inputTokens: input.inputTokens ?? null,
@@ -106,7 +106,7 @@ export async function createSuggestionLog(input: CreateLogInput) {
 
 /**
  * Append `ids` to the existing acceptedItemIds JSONB array for `logId`.
- * Prisma doesn't expose jsonb_set / array_append, so we use $executeRaw.
+ * The client doesn't expose jsonb_set / array_append, so we use $executeRaw.
  */
 export async function markAccepted(logId: string, ids: string[]): Promise<void> {
   if (ids.length === 0) return;

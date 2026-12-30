@@ -33,13 +33,12 @@ FROM base AS deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
-# --- build stage: compile Next.js, generate Prisma client, prune devDeps ---
+# --- build stage: compile Next.js, prune devDeps ---
 FROM base AS build
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build pnpm db:generate
 
-# Declare GIT_SHA AFTER deps + db:generate so layer cache for those stays warm.
+# Declare GIT_SHA AFTER deps so its layer cache stays warm.
 # The default 'unknown' applies to local `docker build` without --build-arg;
 # CI passes the real value. NEXT_PUBLIC_* gets inlined into the JS bundle.
 ARG GIT_SHA=unknown

@@ -1,7 +1,7 @@
-import type { PartKind, Prisma } from '@prisma/client';
-
 import { prisma } from '@/lib/db';
 import type { ListParams } from '@/lib/url-params';
+import type { PartWhereInput } from '@/lib/zenstack/input';
+import type { PartKind } from '@/lib/zenstack/models';
 import { PART_KINDS } from './schema';
 
 /**
@@ -27,7 +27,7 @@ export const LIVE_PART = {
     { links: { none: {} } },
     { links: { some: { OR: [{ item: { archivedAt: null } }, { system: { archivedAt: null } }] } } },
   ],
-} satisfies Prisma.PartWhereInput;
+} satisfies PartWhereInput;
 
 /**
  * The exact negation of {@link LIVE_PART}, backing the `/parts` archived filter.
@@ -48,7 +48,7 @@ export const ARCHIVED_PART = {
       ],
     },
   ],
-} satisfies Prisma.PartWhereInput;
+} satisfies PartWhereInput;
 
 export async function listParts(params: ListParams) {
   const showArchived = params.filters.archived?.includes('true') ?? false;
@@ -56,7 +56,7 @@ export async function listParts(params: ListParams) {
     (PART_KINDS as readonly string[]).includes(k),
   );
 
-  const where: Prisma.PartWhereInput = {
+  const where: PartWhereInput = {
     AND: [
       showArchived ? ARCHIVED_PART : LIVE_PART,
       params.q

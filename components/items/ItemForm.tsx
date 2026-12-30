@@ -1,6 +1,5 @@
 'use client';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { Category } from '@prisma/client';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useTransition } from 'react';
 import { useForm } from 'react-hook-form';
@@ -30,6 +29,7 @@ import { applyActionFieldErrors } from '@/lib/forms/helpers';
 import { type CreateItemInput, createItemSchema } from '@/lib/items/schema';
 import { stripReservedMetadata } from '@/lib/metadata/reserved-keys';
 import type { ActionResult } from '@/lib/result';
+import type { Category } from '@/lib/zenstack/models';
 
 // Use z.input so purchaseDate stays as string in form state (resolver coerces via z.coerce.date)
 type ItemFormValues = z.input<typeof createItemSchema>;

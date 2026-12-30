@@ -1,7 +1,7 @@
 # ORM evaluation: Prisma 8 vs ZenStack v3, Drizzle and Kysely
 
 **Date:** 2026-12-30
-**Status:** Approved 2026-12-30: ZenStack v3 is the target
+**Status:** Approved 2026-12-30: ZenStack v3 is the target. The swap followed the same day; `lib/db-client.ts` is the real client module, and differs from the appendix.
 **Follows:** `2026-12-30-prisma-8-migration-design.md`
 
 ## Recommendation

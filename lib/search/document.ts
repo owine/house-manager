@@ -1,7 +1,7 @@
-import type { PartKind } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { visibleMetadataEntries } from '@/lib/metadata/reserved-keys';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
+import type { PartKind } from '@/lib/zenstack/models';
 import type { SearchDocument, SearchKind } from './schema';
 
 // ─── Row types — minimal shapes that toDocument needs ───────────────────────

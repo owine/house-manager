@@ -1,6 +1,6 @@
-import type { EmbeddingEntityType } from '@prisma/client';
 import { getLogger } from '@/lib/logger';
 import { getBoss, Queue } from '@/lib/queue';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 
 const log = getLogger('embedding.enqueue');
 

@@ -1,5 +1,5 @@
 import { createId } from '@paralleldrive/cuid2';
-import type { Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { atomicWrite, removeDir } from '@/lib/attachments/storage';
 import { prisma } from '@/lib/db';
 import { isUniqueViolation } from '@/lib/db-errors';
@@ -39,7 +39,7 @@ export type IngestResult = { id: string; duplicate: boolean };
  * the same Message-ID returns `{ duplicate: true }` and writes nothing.
  *
  * Concurrent re-deliveries are handled via the unique-violation catch in the
- * transaction body — Prisma raises P2002 if a sibling request committed first;
+ * transaction body — the insert fails if a sibling request committed first;
  * we re-fetch by messageId and surface the same id.
  */
 export async function ingestIncomingEmail(parsed: ForwardEmailWebhookBody): Promise<IngestResult> {
@@ -57,12 +57,12 @@ export async function ingestIncomingEmail(parsed: ForwardEmailWebhookBody): Prom
   const fromAddress = parsed.from.value[0].address;
   const fromName = parsed.from.value[0].name ?? null;
   const receivedAt = parsed.date ?? new Date();
-  const headersJson = (parsed.headers ?? {}) as Prisma.InputJsonValue;
+  const headersJson = (parsed.headers ?? {}) as JsonValue;
   const authResultsJson = {
     dkim: parsed.dkim ?? null,
     spf: parsed.spf ?? null,
     dmarc: parsed.dmarc ?? null,
-  } as Prisma.InputJsonValue;
+  } as JsonValue;
 
   // Every attachment directory this call creates. If anything below fails they
   // are removed before the error propagates. The webhook then answers 500 and

@@ -1,4 +1,5 @@
 // tests/integration/reminder-webhook-route.test.ts
+import type { JsonObject } from '@zenstackhq/orm';
 import { revalidatePath } from 'next/cache';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { generateWebhookToken, hashWebhookToken } from '@/lib/reminders/webhook-token';
@@ -57,7 +58,7 @@ async function seed(
     kind?: 'REMINDER' | 'CHORE';
     active?: boolean;
     targets?: boolean;
-    recurrence?: Record<string, unknown>;
+    recurrence?: JsonObject;
   } = {},
 ) {
   const token = generateWebhookToken();

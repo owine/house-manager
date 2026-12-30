@@ -1,14 +1,14 @@
-import { Prisma } from '@prisma/client';
+import { Decimal } from 'decimal.js';
 
 export interface CostRollupInput {
-  installCost: Prisma.Decimal | null;
-  components: Array<{ purchasePrice: Prisma.Decimal | null; archivedAt: Date | null }>;
+  installCost: Decimal | null;
+  components: Array<{ purchasePrice: Decimal | null; archivedAt: Date | null }>;
 }
 
 export interface CostRollupOutput {
-  componentsSubtotal: Prisma.Decimal;
-  installCost: Prisma.Decimal;
-  total: Prisma.Decimal;
+  componentsSubtotal: Decimal;
+  installCost: Decimal;
+  total: Decimal;
   hasAnyData: boolean;
 }
 
@@ -24,8 +24,8 @@ export function computeCostRollup(input: CostRollupInput): CostRollupOutput {
     if (c.archivedAt) return acc;
     if (!c.purchasePrice) return acc;
     return acc.plus(c.purchasePrice);
-  }, new Prisma.Decimal(0));
-  const install = input.installCost ?? new Prisma.Decimal(0);
+  }, new Decimal(0));
+  const install = input.installCost ?? new Decimal(0);
   const total = subtotal.plus(install);
   const hasAnyData = !subtotal.isZero() || !install.isZero();
   return {

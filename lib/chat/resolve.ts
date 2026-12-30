@@ -1,7 +1,6 @@
-import type { PartKind } from '@prisma/client';
-
 import { prisma } from '@/lib/db';
 import { partKindSchemaFor } from '@/lib/parts/kinds';
+import type { PartKind } from '@/lib/zenstack/models';
 import { parseCalendarDate } from './dates';
 import { type ProposalPayload, stripNullish } from './schema';
 

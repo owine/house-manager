@@ -1,8 +1,8 @@
-import type { VendorRole } from '@prisma/client';
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import type { VendorRole } from '@/lib/zenstack/models';
 
 export type VendorItemLinkRow = {
   id: string;

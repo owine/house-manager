@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   type IntegrationContext,
@@ -87,7 +87,7 @@ let categoryId: string;
 
 // ForwardEmail's mailauth results as ingest stores them (`{ dkim, spf, dmarc }`).
 // See lib/incoming-email/auth-results.ts for the shape.
-const DMARC_PASS: Prisma.InputJsonValue = {
+const DMARC_PASS: JsonValue = {
   dkim: null,
   spf: null,
   dmarc: {
@@ -96,7 +96,7 @@ const DMARC_PASS: Prisma.InputJsonValue = {
     policy: 'reject',
   },
 };
-const DMARC_FAIL: Prisma.InputJsonValue = {
+const DMARC_FAIL: JsonValue = {
   dkim: null,
   spf: null,
   dmarc: { status: { result: 'fail', comment: 'p=NONE' }, domain: 'acme.example', policy: 'none' },
@@ -113,7 +113,7 @@ async function makeEmail(args: {
    * auto-stub tests keep exercising the path they were written for; `null`
    * stores no auth results at all.
    */
-  authResults?: Prisma.InputJsonValue | null;
+  authResults?: JsonValue | null;
 }) {
   return ctx.prisma.incomingEmail.create({
     data: {
@@ -712,7 +712,7 @@ describe('handleClassifyIncomingEmail — PDF attachments', () => {
 describe('handleClassifyIncomingEmail — DMARC gate on auto-stub', () => {
   async function arrangeHighConfidenceInvoice(
     messageId: string,
-    authResults: Prisma.InputJsonValue | null,
+    authResults: JsonValue | null,
     fromAddress?: string,
   ) {
     const v = await ctx.prisma.vendor.create({

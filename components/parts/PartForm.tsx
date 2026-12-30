@@ -1,6 +1,5 @@
 'use client';
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { PartKind } from '@prisma/client';
 import { Plus, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useTransition } from 'react';
@@ -31,6 +30,7 @@ import { stripReservedMetadata } from '@/lib/metadata/reserved-keys';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
 import { type CreatePartInput, createPartSchema, PART_KINDS } from '@/lib/parts/schema';
 import type { ActionResult } from '@/lib/result';
+import type { PartKind } from '@/lib/zenstack/models';
 
 // z.input, not z.infer: `kind`/`purchaseLinks`/`metadata` carry `.default()`
 // and `typicalCost`/`packQuantity` are `z.coerce`, so the pre-parse shape is

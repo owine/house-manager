@@ -1,5 +1,8 @@
-import type { ChatProposalKind, ChatProposalStatus, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { PartUncheckedCreateInput } from '@/lib/zenstack/input';
+import type { ChatProposalKind, ChatProposalStatus } from '@/lib/zenstack/models';
 import { signInAs } from '../ai/_mock-auth';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from '../helpers';
 
@@ -81,22 +84,22 @@ async function createProposal(opts: {
       kind: opts.kind,
       targetType: opts.targetType ?? null,
       targetId: opts.targetId ?? null,
-      payload: opts.payload as Prisma.InputJsonValue,
+      payload: opts.payload as JsonValue,
       baseUpdatedAt: opts.baseUpdatedAt ?? null,
-      beforeSnapshot: (opts.beforeSnapshot as Prisma.InputJsonValue) ?? undefined,
+      beforeSnapshot: (opts.beforeSnapshot as JsonValue) ?? undefined,
       status: opts.status ?? 'PENDING',
     },
   });
 }
 
-function seedPart(over: Partial<Prisma.PartUncheckedCreateInput> = {}) {
+function seedPart(over: Partial<PartUncheckedCreateInput> = {}) {
   return ctx.prisma.part.create({
     data: {
       id: 'part-1',
       name: 'BR30 dimmable',
       kind: 'BULB',
-      typicalCost: '4.50',
-      metadata: { base: 'E26', shape: 'BR30' } as Prisma.InputJsonValue,
+      typicalCost: new Decimal('4.50'),
+      metadata: { base: 'E26', shape: 'BR30' } as JsonValue,
       ...over,
     },
   });

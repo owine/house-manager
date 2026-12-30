@@ -1,6 +1,7 @@
-import type { ChatProposalKind, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import type { ChatTurnProposal } from '@/lib/chat/actions';
 import { type ProposalPayload, parseStoredPayload } from '@/lib/chat/schema';
+import type { ChatProposalKind } from '@/lib/zenstack/models';
 
 /** The shape `getChatSession` (lib/chat/queries.ts) returns for one proposal row. */
 export type RawProposal = {
@@ -8,10 +9,10 @@ export type RawProposal = {
   kind: ChatProposalKind;
   targetType: string | null;
   targetId: string | null;
-  payload: Prisma.JsonValue;
+  payload: JsonValue | null;
   status: string;
   baseUpdatedAt: Date | null;
-  beforeSnapshot: Prisma.JsonValue | null;
+  beforeSnapshot: JsonValue | null;
 };
 
 /**

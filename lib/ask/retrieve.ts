@@ -1,6 +1,7 @@
-import { type EmbeddingEntityType, Prisma } from '@prisma/client';
+import { sql } from '@zenstackhq/orm/helpers';
 import { prisma } from '@/lib/db';
 import { LIVE_SOURCE_SQL } from '@/lib/embedding/live-source';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 
 export type RetrievedChunk = {
   embeddingId: string;
@@ -50,8 +51,8 @@ export async function retrieveTopK(
   const vectorLiteral = `[${Array.from(questionEmbedding).join(',')}]`;
   const typeFilter =
     opts.entityTypes && opts.entityTypes.length > 0
-      ? Prisma.sql`WHERE "entityType"::text = ANY(${opts.entityTypes.map((t) => t.toString())}::text[])`
-      : Prisma.empty;
+      ? sql`WHERE "entityType"::text = ANY(${opts.entityTypes.map((t) => t.toString())}::text[])`
+      : sql``;
 
   return prisma.$queryRaw<RetrievedChunk[]>`
     SELECT e."embeddingId", e."entityType", e."entityId", e."chunkIndex", e.text, e.distance

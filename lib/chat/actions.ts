@@ -1,7 +1,7 @@
 'use server';
 import type { ParsedMessage } from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
-import type { ChatProposal, ChatProposalKind, PartKind, Prisma } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
@@ -21,6 +21,7 @@ import {
 import { retrieveTopK } from '@/lib/ask/retrieve';
 import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { enqueueEmbed } from '@/lib/embedding/enqueue';
 import { embedTexts } from '@/lib/embedding/voyage';
 import { getEnv } from '@/lib/env';
@@ -35,6 +36,7 @@ import {
 } from '@/lib/rename-cascade';
 import type { ActionResult } from '@/lib/result';
 import { enqueueSearchIndex } from '@/lib/search/client';
+import type { ChatProposal, ChatProposalKind, PartKind } from '@/lib/zenstack/models';
 import { parseCalendarDate, resolveAnchorDay } from './dates';
 import { findDuplicateNote, type NoteTitle } from './dedup';
 import { boundHistory } from './history';
@@ -68,7 +70,7 @@ export type ChatTurnProposal = {
   payload: ProposalPayload;
   status: string;
   baseUpdatedAt: Date | null;
-  beforeSnapshot: Prisma.JsonValue | null;
+  beforeSnapshot: JsonValue | null;
 };
 
 export type ChatTurnData = {
@@ -84,7 +86,7 @@ type SurvivingProposal = {
   targetId: string | null;
   payload: ProposalPayload;
   baseUpdatedAt: Date | null;
-  beforeSnapshot: Prisma.JsonValue | null;
+  beforeSnapshot: JsonValue | null;
 };
 
 /** `NOTE (id, title)` view used both for the snapshot block and dedup lookup. */
@@ -126,7 +128,7 @@ function targetFor(p: ProposalPayload): { targetType: string; targetId: string |
  */
 async function captureBeforeState(
   p: ProposalPayload,
-): Promise<{ baseUpdatedAt: Date | null; beforeSnapshot: Prisma.JsonValue | null }> {
+): Promise<{ baseUpdatedAt: Date | null; beforeSnapshot: JsonValue | null }> {
   switch (p.kind) {
     case 'UPDATE_NOTE': {
       const row = await prisma.note.findUnique({
@@ -136,7 +138,7 @@ async function captureBeforeState(
       if (!row) return { baseUpdatedAt: null, beforeSnapshot: null };
       const snap: Record<string, unknown> = { body: row.body };
       if (p.title !== undefined) snap.title = row.title;
-      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as Prisma.JsonValue };
+      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as JsonValue };
     }
     case 'UPDATE_ITEM': {
       const row = await prisma.item.findUnique({
@@ -163,7 +165,7 @@ async function captureBeforeState(
       if (p.purchaseDate !== undefined) {
         snap.purchaseDate = row.purchaseDate ? row.purchaseDate.toISOString().slice(0, 10) : null;
       }
-      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as Prisma.JsonValue };
+      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as JsonValue };
     }
     case 'UPDATE_SYSTEM': {
       const row = await prisma.system.findUnique({
@@ -186,7 +188,7 @@ async function captureBeforeState(
       if (p.installDate !== undefined) {
         snap.installDate = row.installDate ? row.installDate.toISOString().slice(0, 10) : null;
       }
-      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as Prisma.JsonValue };
+      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as JsonValue };
     }
     case 'UPDATE_PART': {
       const row = await prisma.part.findUnique({
@@ -233,7 +235,7 @@ async function captureBeforeState(
         void _provenance;
         snap.spec = spec;
       }
-      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as Prisma.JsonValue };
+      return { baseUpdatedAt: row.updatedAt, beforeSnapshot: snap as JsonValue };
     }
     case 'CREATE_NOTE':
     case 'CREATE_ITEM':
@@ -292,7 +294,7 @@ async function persistTurn(args: {
             kind: p.kind,
             targetType: p.targetType,
             targetId: p.targetId,
-            payload: p.payload as unknown as Prisma.InputJsonValue,
+            payload: p.payload as unknown as JsonValue,
             baseUpdatedAt: p.baseUpdatedAt,
             beforeSnapshot: p.beforeSnapshot ?? undefined,
           })),
@@ -643,7 +645,7 @@ export async function chatTurn(input: unknown): Promise<ActionResult<ChatTurnDat
     kind: 'chat',
     userPrompt: turnText,
     inventorySnapshotIds: snapshotLogIds(snapshot),
-    response: { reply: rawOutput.reply, proposals: rawOutput.proposals } as Prisma.InputJsonValue,
+    response: { reply: rawOutput.reply, proposals: rawOutput.proposals } as JsonValue,
     model: ANTHROPIC_MODEL,
     ...usageLogFields(usage),
     latencyMs: Date.now() - start,
@@ -699,8 +701,8 @@ async function loadOwnedProposal(id: string, userId: string): Promise<ChatPropos
   });
 }
 
-/** Loose object guard for a Json column read back as `Prisma.JsonValue`. */
-function asRecord(json: Prisma.JsonValue | null | undefined): Record<string, unknown> {
+/** Loose object guard for a Json column read back as `JsonValue`. */
+function asRecord(json: JsonValue | null | undefined): Record<string, unknown> {
   return json && typeof json === 'object' && !Array.isArray(json)
     ? (json as Record<string, unknown>)
     : {};
@@ -730,18 +732,15 @@ function extractProvenance(payload: Record<string, unknown>): Record<string, str
  * model re-proposes gets its freshest provenance.
  */
 function mergeProvenanceMetadata(
-  existingMetadata: Prisma.JsonValue | null | undefined,
+  existingMetadata: JsonValue | null | undefined,
   newProvenance: Record<string, string>,
-): Prisma.InputJsonValue {
+): JsonValue {
   const existing = asRecord(existingMetadata);
-  const existingProvenance = asRecord(existing._provenance as Prisma.JsonValue) as Record<
-    string,
-    string
-  >;
+  const existingProvenance = asRecord(existing._provenance as JsonValue) as Record<string, string>;
   return {
     ...existing,
     _provenance: { ...existingProvenance, ...newProvenance },
-  } as Prisma.InputJsonValue;
+  } as JsonValue;
 }
 
 type TerminalStatus = 'STALE' | 'ORPHANED';
@@ -1211,7 +1210,7 @@ async function applyCreatePart(
   // the stored ones on save (withStoredReservedMetadata,
   // lib/metadata/reserved-keys.ts). Hiding them in the textarea alone was NOT
   // enough — see Q-H3.
-  const metadata = mergeProvenanceMetadata(spec.value as Prisma.JsonValue, provenance);
+  const metadata = mergeProvenanceMetadata(spec.value as JsonValue, provenance);
 
   const parent = payload.itemId
     ? { itemId: payload.itemId }
@@ -1229,7 +1228,7 @@ async function applyCreatePart(
         model: payload.model?.value ?? null,
         location: payload.location?.value ?? null,
         notes: payload.notes?.value ?? null,
-        typicalCost: payload.typicalCost?.value ?? null,
+        typicalCost: toDecimal(payload.typicalCost?.value ?? null),
         metadata,
         // Nested in the same call: `part_links` carries a hand-written XOR
         // CHECK, so exactly-one is enforced at the database whatever gets
@@ -1292,9 +1291,9 @@ async function applyUpdatePart(
   const existingMetadata = asRecord(row?.metadata);
   // A proposed spec replaces the spec but must not drop `_provenance`, which
   // mergeProvenanceMetadata re-attaches from the existing blob below.
-  const baseMetadata: Prisma.JsonValue =
+  const baseMetadata: JsonValue | null =
     payload.spec !== undefined
-      ? ({ _provenance: existingMetadata._provenance, ...spec.value } as Prisma.JsonValue)
+      ? ({ _provenance: existingMetadata._provenance, ...spec.value } as JsonValue)
       : (row?.metadata ?? null);
 
   const data: Record<string, unknown> = {
@@ -1306,7 +1305,7 @@ async function applyUpdatePart(
   if (payload.model !== undefined) data.model = payload.model.value;
   if (payload.location !== undefined) data.location = payload.location.value;
   if (payload.notes !== undefined) data.notes = payload.notes.value;
-  if (payload.typicalCost !== undefined) data.typicalCost = payload.typicalCost.value;
+  if (payload.typicalCost !== undefined) data.typicalCost = toDecimal(payload.typicalCost.value);
 
   try {
     await prisma.part.update({ where: { id: payload.partId }, data });

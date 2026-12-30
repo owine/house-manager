@@ -1,13 +1,9 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
+import type { JsonValue } from '@zenstackhq/orm';
+import { createDbClient } from '../lib/db-client';
+import { toDecimal } from '../lib/decimal';
 import { SYSTEM_AUTO_COMPLETE_USER_ID } from '../lib/reminders/system-user';
 
-function createPrismaClient() {
-  const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
-  return new PrismaClient({ adapter });
-}
-
-const prisma = createPrismaClient();
+const prisma = createDbClient(process.env.DATABASE_URL);
 
 const CATEGORIES = [
   { slug: 'appliance', name: 'Appliance', icon: 'washing-machine', sortOrder: 10 },
@@ -147,7 +143,13 @@ async function seedDemoParts(): Promise<void> {
   });
 
   for (const part of DEMO_PARTS) {
-    const { id, ...rest } = part;
+    const { id, metadata, typicalCost, ...columns } = part;
+    const rest = {
+      ...columns,
+      typicalCost: toDecimal(typicalCost),
+      // The two specs form a union whose missing keys are typed `undefined`.
+      metadata: metadata as unknown as JsonValue,
+    };
     await prisma.part.upsert({ where: { id }, update: rest, create: { id, ...rest } });
   }
 

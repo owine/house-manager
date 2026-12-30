@@ -1,7 +1,6 @@
-import type { PartKind } from '@prisma/client';
 import { z } from 'zod';
-
 import { partKindConfigs } from '@/lib/parts/kinds';
+import type { PartKind } from '@/lib/zenstack/models';
 
 /**
  * One kind's spec fields, rendered for the prompt.

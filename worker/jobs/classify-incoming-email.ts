@@ -1,10 +1,11 @@
-import type { IncomingEmailState, Prisma } from '@prisma/client';
 import * as Sentry from '@sentry/node';
+import type { JsonValue } from '@zenstackhq/orm';
 import { ANTHROPIC_MODEL } from '@/lib/ai/client';
 import { createSuggestionLog, usageLogFields } from '@/lib/ai/log';
 import { classifyAnthropicError } from '@/lib/ai/suggest/_shared';
 import { parseCalendarDate } from '@/lib/chat/dates';
 import { prisma } from '@/lib/db';
+import { toDecimal } from '@/lib/decimal';
 import { getHouseTimezone } from '@/lib/house-profile/queries';
 import { enqueueDraftFollowUps } from '@/lib/incoming-email/after-draft';
 import {
@@ -22,6 +23,8 @@ import { loadPdfAttachments } from '@/lib/incoming-email/pdf-attachments';
 import { loadPdfTextForEmail } from '@/lib/incoming-email/pdf-text';
 import { getLogger } from '@/lib/logger';
 import { startOfDayUtc } from '@/lib/time/tz';
+import type { IncomingEmailUncheckedUpdateInput } from '@/lib/zenstack/input';
+import type { IncomingEmailState } from '@/lib/zenstack/models';
 
 export type ClassifyIncomingEmailJob = { id: string };
 
@@ -230,7 +233,7 @@ async function classifyOne(id: string): Promise<void> {
     kind: 'incoming-email-classify',
     userPrompt: row.id,
     inventorySnapshotIds: [],
-    response: result as unknown as Prisma.InputJsonValue,
+    response: result as unknown as JsonValue,
     model: ANTHROPIC_MODEL,
     ...usageLogFields(usage),
     latencyMs: Date.now() - start,
@@ -247,7 +250,7 @@ async function classifyOne(id: string): Promise<void> {
       kind: result.kind,
       vendorId,
       aiExtractedSummary: result.summary,
-      aiExtractedCost: storableCost(result.cost),
+      aiExtractedCost: toDecimal(storableCost(result.cost)),
       aiExtractedPerformedOn: aiPerformedOn,
       aiExtractedScope: result.scope,
       aiExtractedAt: new Date(),
@@ -324,7 +327,7 @@ const WORKER_OWNED_STATES: IncomingEmailState[] = ['UNTRIAGED', 'AUTO_LINKED'];
  */
 async function persistClassification(
   id: string,
-  fields: Omit<Prisma.IncomingEmailUncheckedUpdateManyInput, 'vendorId' | 'state'> & {
+  fields: Omit<IncomingEmailUncheckedUpdateInput, 'vendorId' | 'state'> & {
     vendorId: string | null;
   },
   targets: ClassifyTarget[],
@@ -428,7 +431,7 @@ async function heuristicFallback(
     subject: string;
     receivedAt: Date;
     createdServiceRecordId: string | null;
-    authResultsJson: Prisma.JsonValue | null;
+    authResultsJson: JsonValue | null;
   },
   candidates: {
     vendors: Array<{ id: string; name: string; email: string | null; notes: string | null }>;

@@ -1,6 +1,5 @@
 'use client';
 
-import type { PartKind } from '@prisma/client';
 import { Link2, Plus, X } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useTransition } from 'react';
@@ -19,6 +18,7 @@ import {
 } from '@/components/ui/table';
 import { unlinkPart } from '@/lib/parts/actions';
 import { PART_KIND_LABELS } from '@/lib/parts/kind-labels';
+import type { PartKind } from '@/lib/zenstack/models';
 
 type ParentPartLinkRow = {
   id: string;

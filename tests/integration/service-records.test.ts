@@ -1,3 +1,4 @@
+import { Decimal } from 'decimal.js';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
@@ -55,7 +56,7 @@ describe('ServiceRecord CRUD', () => {
       data: {
         vendorId,
         performedOn: new Date('2024-03-15'),
-        cost: 249.99,
+        cost: new Decimal(249.99),
         summary: 'Annual furnace tune-up',
         notes: 'Replaced filter, checked burners.',
         targets: { create: [{ itemId }] },
@@ -119,14 +120,14 @@ describe('ServiceRecord CRUD', () => {
       data: {
         performedOn: new Date('2024-06-01'),
         summary: 'Original summary',
-        cost: 100,
+        cost: new Decimal(100),
         targets: { create: [{ itemId }] },
       },
     });
 
     await ctx.prisma.serviceRecord.update({
       where: { id: sr.id },
-      data: { summary: 'Updated summary', cost: 199.5 },
+      data: { summary: 'Updated summary', cost: new Decimal(199.5) },
     });
 
     const updated = await ctx.prisma.serviceRecord.findUnique({ where: { id: sr.id } });

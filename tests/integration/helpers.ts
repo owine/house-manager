@@ -1,6 +1,4 @@
-import { PrismaPg } from '@prisma/adapter-pg';
-import { PrismaClient } from '@prisma/client';
-import { applyPrismaExtensions } from '@/lib/prisma-extensions';
+import { createDbClient, type DbClient } from '@/lib/db-client';
 
 /**
  * Today as a CALENDAR DATE -- UTC midnight, which is the shape the app actually
@@ -17,16 +15,6 @@ export function todayCal(): Date {
 /** A calendar date `n` days from today (negative for the past). */
 export function calDaysOut(n: number): Date {
   return new Date(todayCal().getTime() + n * 86_400_000);
-}
-
-/**
- * Same extensions as the real client. Imported from lib/prisma-extensions (a leaf
- * module) rather than lib/db -- importing lib/db here would construct its
- * module-level singleton from process.env.DATABASE_URL BEFORE setupIntegration()
- * points it at the test container. That is the module-load DATABASE_URL trap.
- */
-function createTestPrismaClient(adapter: PrismaPg) {
-  return applyPrismaExtensions(new PrismaClient({ adapter }));
 }
 
 import { Meilisearch, type Task } from 'meilisearch';
@@ -61,7 +49,7 @@ export async function waitForMeiliTask(meili: Meilisearch, taskUid: number): Pro
 
 export type IntegrationContext = {
   stack: { databaseUrl: string; meiliUrl: string };
-  prisma: ReturnType<typeof createTestPrismaClient>;
+  prisma: DbClient;
   meili: Meilisearch;
   /** Drops this file's database and stops its Meilisearch. */
   release: () => Promise<void>;
@@ -77,8 +65,10 @@ export async function setupIntegration(): Promise<IntegrationContext> {
   process.env.DATABASE_URL = stack.databaseUrl;
   process.env.MEILI_HOST = stack.meiliUrl;
   process.env.MEILI_KEY = 'test';
-  const adapter = new PrismaPg({ connectionString: stack.databaseUrl });
-  const prisma = createTestPrismaClient(adapter);
+  // From lib/db-client (a leaf module), not lib/db: that one builds its singleton
+  // from DATABASE_URL at import time, before the lines above have pointed it at
+  // this file's database.
+  const prisma = createDbClient(stack.databaseUrl);
   const meili = new Meilisearch({ host: stack.meiliUrl, apiKey: 'test' });
   const release = async () => {
     await Promise.all([db.release(), stopContainer(meiliContainer)]);

@@ -54,7 +54,7 @@ async function maybeSend(
   // Write-log-first via INSERT ... ON CONFLICT DO NOTHING: the unique
   // constraint is the dedup primitive. createMany+skipDuplicates compiles to
   // ON CONFLICT DO NOTHING, so the no-op case doesn't emit a unique-violation
-  // error to Postgres or Prisma logs (unlike a plain create+catch-P2002).
+  // error to the Postgres logs (unlike a plain create and catch).
   // Initial status 'queued' (mirrors notify.ts) so a crash between create and
   // update doesn't leave a misleading 'sent' row.
   const created = await prisma.digestLog.createMany({

@@ -1,6 +1,5 @@
 'use client';
 
-import type { VendorRole } from '@prisma/client';
 import { useId, useMemo, useState } from 'react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -16,6 +15,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { parseDateInput, toDateInputValue } from '@/lib/format/date';
 import type { VendorLinkInput } from '@/lib/vendor-links/schema';
+import type { VendorRole } from '@/lib/zenstack/models';
 
 export interface VendorOption {
   id: string;

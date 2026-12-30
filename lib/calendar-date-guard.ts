@@ -1,11 +1,11 @@
-import { Prisma } from '@prisma/client';
+import { schema } from './zenstack/schema';
 
 /**
  * Write guard for the calendar-date columns.
  *
  * These columns are Postgres `date` (see the calendar_date_columns migration), so
  * a time component is unrepresentable on READ. But a `date` column does NOT
- * reject a bad WRITE: Prisma silently truncates an instant to its **UTC** day.
+ * reject a bad WRITE: Postgres silently truncates an instant to its **UTC** day.
  * `performedOn: new Date()` at 8pm Chicago stores TOMORROW, with no error.
  *
  * Worse, the column type destroyed the only detector we had. `assertCalendarDate`
@@ -19,7 +19,7 @@ import { Prisma } from '@prisma/client';
  * (`startOfDayUtc(instant, tz)`); do not hand an instant to a date column.
  */
 
-/** Columns that hold a calendar date, keyed by Prisma model name. */
+/** Columns that hold a calendar date, keyed by model name. */
 export const CALENDAR_DATE_FIELDS: Record<string, readonly string[]> = {
   ReminderTarget: ['nextDueOn'],
   Warranty: ['startsOn', 'endsOn'],
@@ -43,7 +43,7 @@ function hasTimeComponent(d: Date): boolean {
 }
 
 function checkValue(model: string, field: string, raw: unknown): void {
-  // Prisma accepts either a bare value or an update-operation wrapper ({ set: … }).
+  // The client accepts either a bare value or an update-operation wrapper ({ set: … }).
   const value =
     raw instanceof Date ? raw : ((raw as { set?: unknown } | null | undefined)?.set ?? null);
   if (!(value instanceof Date) || !hasTimeComponent(value)) return;
@@ -57,23 +57,23 @@ function checkValue(model: string, field: string, raw: unknown): void {
 }
 
 /**
- * Relation field -> target model, per model, derived from the DMMF so it cannot
+ * Relation field -> target model, per model, derived from the generated schema so it cannot
  * drift as the schema changes.
  */
 const RELATIONS: Record<string, Record<string, string>> = {};
-for (const m of Prisma.dmmf.datamodel.models) {
+for (const [name, model] of Object.entries(schema.models)) {
   const rel: Record<string, string> = {};
-  for (const f of m.fields) {
-    if (f.kind === 'object') rel[f.name] = f.type;
+  for (const [field, def] of Object.entries(model.fields)) {
+    if ('relation' in def) rel[field] = def.type;
   }
-  RELATIONS[m.name] = rel;
+  RELATIONS[name] = rel;
 }
 
 /** The nested-write operations that carry a payload we must descend into. */
 const NESTED_OPS = ['create', 'update', 'upsert', 'connectOrCreate', 'createMany', 'updateMany'];
 
 /**
- * Walk a Prisma write payload, checking calendar-date fields at every level.
+ * Walk a write payload, checking calendar-date fields at every level.
  *
  * ⚠️ Descending into nested relations is NOT optional. Checking only the top-level
  * model misses `reminder.create({ data: { targets: { create: [{ nextDueOn }] } } })`
@@ -121,26 +121,3 @@ export function assertCalendarDateWrite(model: string | undefined, data: unknown
     }
   }
 }
-
-/**
- * Prisma `query` extension. Note this deliberately does NOT short-circuit in
- * production, unlike `assertCalendarDate` in lib/time/tz.ts. Every write site was
- * fixed before this landed, so a throw in prod means a genuine new bug -- and
- * that is precisely the thing we want to hear about loudly rather than discover
- * six months later as a due date that has quietly walked a week forward.
- */
-export const calendarDateWriteGuard = {
-  query: {
-    $allModels: {
-      // biome-ignore lint/suspicious/noExplicitAny: Prisma's $allOperations args are untyped by design.
-      async $allOperations({ model, args, query }: any) {
-        const a = args as { data?: unknown; create?: unknown; update?: unknown } | undefined;
-        if (a?.data !== undefined) assertCalendarDateWrite(model, a.data);
-        // upsert carries its payloads under `create` / `update`.
-        if (a?.create !== undefined) assertCalendarDateWrite(model, a.create);
-        if (a?.update !== undefined) assertCalendarDateWrite(model, a.update);
-        return query(args);
-      },
-    },
-  },
-} as const;

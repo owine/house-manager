@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import type { EmbeddingEntityType } from '@prisma/client';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EmbeddingEntityType } from '@/lib/zenstack/models';
 import { type IntegrationContext, setupIntegration, teardownIntegration } from './helpers';
 
 vi.mock('@/lib/env', () => ({
