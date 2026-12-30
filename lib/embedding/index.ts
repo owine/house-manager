@@ -144,6 +144,10 @@ function cuid(): string {
   return `c${t}${r}`;
 }
 
+/**
+ * Every list read here needs an `orderBy`: the text is hashed, and a changed
+ * hash means a paid re-embed. Ids are cuids, so they ascend in creation order.
+ */
 async function buildCanonical(
   entityType: EmbeddingEntityType,
   entityId: string,
@@ -213,6 +217,7 @@ async function buildCanonical(
           notes: true,
           vendor: { select: { name: true } },
           targets: {
+            orderBy: { id: 'asc' },
             select: {
               item: { select: { name: true } },
               system: { select: { name: true } },
@@ -266,6 +271,7 @@ async function buildCanonical(
           endsOn: true,
           cost: true,
           targets: {
+            orderBy: { id: 'asc' },
             select: {
               item: { select: { name: true } },
               system: { select: { name: true } },
@@ -347,6 +353,7 @@ async function buildCanonical(
           metadata: true,
           notes: true,
           links: {
+            orderBy: { id: 'asc' },
             select: {
               item: { select: { name: true } },
               system: { select: { name: true } },
