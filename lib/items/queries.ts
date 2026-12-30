@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { newestFirst } from '@/lib/newest-first';
 import type { ListParams } from '@/lib/url-params';
 
 export async function listItems(params: ListParams) {
@@ -22,8 +23,11 @@ export async function listItems(params: ListParams) {
     ],
   };
 
-  const orderBy =
-    params.sort === 'createdAt' ? { createdAt: 'desc' as const } : { name: 'asc' as const };
+  // `id` breaks ties, or rows sharing a name could repeat or vanish across pages.
+  const orderBy = [
+    params.sort === 'createdAt' ? { createdAt: 'desc' as const } : { name: 'asc' as const },
+    { id: 'asc' as const },
+  ];
 
   const [items, total] = await Promise.all([
     prisma.item.findMany({
@@ -55,11 +59,11 @@ export async function getItem(id: string) {
         include: { vendor: { select: { id: true, name: true } } },
       },
       warrantyTargets: {
-        orderBy: { warranty: { endsOn: 'desc' } },
         include: {
           warranty: {
             include: {
               targets: {
+                orderBy: { id: 'asc' },
                 include: {
                   // item.systemId for the chip dedup logic
                   item: { select: { id: true, name: true, systemId: true } },
@@ -71,7 +75,6 @@ export async function getItem(id: string) {
         },
       },
       serviceRecordTargets: {
-        orderBy: { serviceRecord: { performedOn: 'desc' } },
         include: {
           serviceRecord: { include: { vendor: { select: { id: true, name: true } } } },
         },
@@ -107,8 +110,14 @@ export async function getItem(id: string) {
   // existing per-item tabs; the multi-target rendering arrives in a later
   // task.
   const { serviceRecordTargets, warrantyTargets, reminderTargets, ...rest } = row;
-  const serviceRecords = serviceRecordTargets.map((t) => t.serviceRecord);
-  const warranties = warrantyTargets.map((t) => t.warranty);
+  const serviceRecords = newestFirst(
+    serviceRecordTargets.map((t) => t.serviceRecord),
+    (r) => r.performedOn,
+  );
+  const warranties = newestFirst(
+    warrantyTargets.map((t) => t.warranty),
+    (w) => w.endsOn,
+  );
   const reminders = reminderTargets.map((t) => ({
     id: t.reminder.id,
     title: t.reminder.title,

@@ -7,6 +7,7 @@ export async function getWarranty(id: string) {
     where: { id },
     include: {
       targets: {
+        orderBy: { id: 'asc' },
         include: {
           item: { select: { id: true, name: true, systemId: true } },
           system: { select: { id: true, name: true } },
@@ -41,9 +42,10 @@ export async function getWarrantiesForSystem(systemId: string) {
         some: { OR: [{ systemId }, { item: { systemId } }] },
       },
     },
-    orderBy: { endsOn: 'desc' },
+    orderBy: [{ endsOn: 'desc' }, { id: 'asc' }],
     include: {
       targets: {
+        orderBy: { id: 'asc' },
         include: {
           item: { select: { id: true, name: true, systemId: true } },
           system: { select: { id: true, name: true } },

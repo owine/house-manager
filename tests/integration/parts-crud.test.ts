@@ -87,6 +87,28 @@ describe('part CRUD round-trip', () => {
     ).toBeNull();
   });
 
+  it('replaces links and clears or keeps the cost as asked, and accepts null metadata', async () => {
+    const created = await actions.createPart({
+      name: 'Belt',
+      kind: 'OTHER',
+      typicalCost: '4.50',
+      metadata: null,
+    });
+    if (!created.ok) throw new Error('expected ok');
+    const { id } = created.data;
+    const read = () => ctx.prisma.part.findUniqueOrThrow({ where: { id } });
+    expect((await read()).metadata).toEqual({});
+
+    const purchaseLinks = [{ label: 'Shop', url: 'https://example.com/belt' }];
+    expect((await actions.updatePart({ id, purchaseLinks })).ok).toBe(true);
+    expect((await read()).purchaseLinks).toEqual(purchaseLinks);
+    expect((await read()).typicalCost?.toFixed(2)).toBe('4.50');
+
+    expect((await actions.updatePart({ id, typicalCost: null })).ok).toBe(true);
+    expect((await read()).typicalCost).toBeNull();
+    expect((await read()).purchaseLinks).toEqual(purchaseLinks);
+  });
+
   it('rejects an unauthenticated create without throwing', async () => {
     currentUserId = null;
     expect(await actions.createPart({ name: 'x' })).toEqual({

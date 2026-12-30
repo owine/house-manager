@@ -6,6 +6,7 @@ import type { ReminderKind } from '@/lib/zenstack/models';
 
 const TARGETS_INCLUDE = {
   targets: {
+    orderBy: { id: 'asc' },
     include: {
       // `item.systemId` feeds `dropSystemCoveredItems`
       // (lib/reminders/target-coverage.ts), which hides item targets whose
@@ -75,7 +76,7 @@ export async function listReminders(params: ListParams, kind: ReminderKind = 'RE
   // Inactive reminders (no upcoming due date) and any reminders that
   // somehow have no targets sort last.
   const [allRows, total] = await Promise.all([
-    prisma.reminder.findMany({ where, include: TARGETS_INCLUDE }),
+    prisma.reminder.findMany({ where, orderBy: { id: 'asc' }, include: TARGETS_INCLUDE }),
     prisma.reminder.count({ where }),
   ]);
 
@@ -98,6 +99,7 @@ export async function listReminders(params: ListParams, kind: ReminderKind = 'RE
 export async function listRemindersForItem(itemId: string) {
   const rows = await prisma.reminder.findMany({
     where: { active: true, targets: { some: { itemId } } },
+    orderBy: { id: 'asc' },
     include: TARGETS_INCLUDE,
   });
   return rows
@@ -115,6 +117,7 @@ export async function getRemindersForSystem(systemId: string) {
       active: true,
       targets: { some: { OR: [{ systemId }, { item: { systemId } }] } },
     },
+    orderBy: { id: 'asc' },
     include: TARGETS_INCLUDE,
   });
   return rows
@@ -132,7 +135,7 @@ export async function listUpcomingReminders(limit = 5) {
     // Below FAR_FUTURE: a done one-time reminder stays active with that sentinel
     // and, with few reminders, surfaced here as "Dec 31, 9999".
     where: { reminder: { active: true, kind: 'REMINDER' }, nextDueOn: { lt: FAR_FUTURE } },
-    orderBy: { nextDueOn: 'asc' },
+    orderBy: [{ nextDueOn: 'asc' }, { id: 'asc' }],
     take: limit * 4,
     include: {
       reminder: {
@@ -142,6 +145,7 @@ export async function listUpcomingReminders(limit = 5) {
           autoCreateServiceRecord: true,
           active: true,
           targets: {
+            orderBy: { id: 'asc' },
             select: {
               id: true,
               itemId: true,

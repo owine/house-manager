@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { newestFirst } from '@/lib/newest-first';
 import type { ListParams } from '@/lib/url-params';
 import type { PartWhereInput } from '@/lib/zenstack/input';
 import type { PartKind } from '@/lib/zenstack/models';
@@ -81,8 +82,11 @@ export async function listParts(params: ListParams) {
     ],
   };
 
-  const orderBy =
-    params.sort === 'createdAt' ? { createdAt: 'desc' as const } : { name: 'asc' as const };
+  // `id` breaks ties, or rows sharing a name could repeat or vanish across pages.
+  const orderBy = [
+    params.sort === 'createdAt' ? { createdAt: 'desc' as const } : { name: 'asc' as const },
+    { id: 'asc' as const },
+  ];
 
   const [parts, total] = await Promise.all([
     prisma.part.findMany({
@@ -92,6 +96,7 @@ export async function listParts(params: ListParams) {
       take: params.pageSize,
       include: {
         links: {
+          orderBy: { id: 'asc' },
           include: {
             item: { select: { id: true, name: true, archivedAt: true } },
             system: { select: { id: true, name: true, archivedAt: true } },
@@ -109,7 +114,7 @@ export async function listParts(params: ListParams) {
 }
 
 export async function getPart(id: string) {
-  return prisma.part.findUnique({
+  const part = await prisma.part.findUnique({
     where: { id },
     include: {
       links: {
@@ -128,7 +133,6 @@ export async function getPart(id: string) {
         },
       },
       serviceRecordTargets: {
-        orderBy: { serviceRecord: { performedOn: 'desc' } },
         include: {
           serviceRecord: { include: { vendor: { select: { id: true, name: true } } } },
         },
@@ -148,6 +152,14 @@ export async function getPart(id: string) {
       },
     },
   });
+  if (!part) return null;
+  return {
+    ...part,
+    serviceRecordTargets: newestFirst(
+      part.serviceRecordTargets,
+      (t) => t.serviceRecord.performedOn,
+    ),
+  };
 }
 
 /**

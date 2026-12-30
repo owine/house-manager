@@ -593,6 +593,44 @@ describe('applyProposal / rejectProposal / refreshProposal', () => {
       expect(note.body).toBe('Refreshed value.');
     });
 
+    it('snapshots an item and a system with calendar dates as plain days', async () => {
+      await ctx.prisma.item.update({
+        where: { id: 'item-1' },
+        data: { purchaseDate: new Date('2024-03-01T00:00:00Z') },
+      });
+      const item = await createProposal({
+        kind: 'UPDATE_ITEM',
+        targetType: 'ITEM',
+        targetId: 'item-1',
+        status: 'STALE',
+        payload: {
+          kind: 'UPDATE_ITEM',
+          itemId: 'item-1',
+          purchaseDate: { value: '2024-03-02', source: 'user' },
+        },
+      });
+      const system = await createProposal({
+        kind: 'UPDATE_SYSTEM',
+        targetType: 'SYSTEM',
+        targetId: 'sys-1',
+        status: 'STALE',
+        payload: {
+          kind: 'UPDATE_SYSTEM',
+          systemId: 'sys-1',
+          installDate: { value: '2019-10-08', source: 'user' },
+        },
+      });
+
+      expect(await refreshProposal(item.id)).toMatchObject({
+        ok: true,
+        data: { proposal: { beforeSnapshot: { purchaseDate: '2024-03-01' } } },
+      });
+      expect(await refreshProposal(system.id)).toMatchObject({
+        ok: true,
+        data: { proposal: { beforeSnapshot: { installDate: null } } },
+      });
+    });
+
     it('on a PENDING proposal returns formError and changes nothing', async () => {
       const current = await ctx.prisma.note.findUniqueOrThrow({ where: { id: 'note-1' } });
       const proposal = await createProposal({

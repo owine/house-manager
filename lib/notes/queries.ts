@@ -22,7 +22,7 @@ export async function listNotes(params: ListParams) {
   const [notes, total] = await Promise.all([
     prisma.note.findMany({
       where,
-      orderBy: { updatedAt: 'desc' },
+      orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }], // id: stable paging
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
       include: {

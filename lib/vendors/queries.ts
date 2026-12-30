@@ -20,7 +20,7 @@ export async function listVendors(params: ListParams) {
   const [vendors, total] = await Promise.all([
     prisma.vendor.findMany({
       where,
-      orderBy: { name: 'asc' },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }], // id: stable paging
       skip: (params.page - 1) * params.pageSize,
       take: params.pageSize,
       include: { _count: { select: { serviceRecords: true } } },
@@ -41,6 +41,7 @@ export async function getVendor(id: string) {
           // Full target set with item.systemId for the chip dedup logic;
           // matches the shape ServiceRecordTable consumes on /service.
           targets: {
+            orderBy: { id: 'asc' },
             include: {
               item: { select: { id: true, name: true, systemId: true } },
               system: { select: { id: true, name: true } },
