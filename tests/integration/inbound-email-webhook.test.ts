@@ -1,6 +1,7 @@
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Client } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dmarcPassed } from '@/lib/incoming-email/auth-results';
 import estimateFixture from '../fixtures/inbound-email/estimate-html.json';
@@ -160,6 +161,50 @@ describe('POST /api/inbound-email/[token]', () => {
     expect(await ctx.prisma.incomingEmail.count()).toBe(1);
     // Only the first delivery enqueues a classify job; duplicates are no-ops.
     expect(enqueued).toHaveLength(1);
+  });
+
+  it('resolves to the winner when a concurrent delivery commits first', async () => {
+    // The sibling delivery holds its row uncommitted, so ours passes the
+    // pre-check, writes its files and blocks on the unique index. Committing the
+    // sibling then makes our insert fail. Two parallel POSTs would only
+    // sometimes interleave this way.
+    const attachmentFiles = () =>
+      readdirSync(filesDir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile());
+    const filesBefore = attachmentFiles().length;
+
+    const sibling = new Client({ connectionString: ctx.stack.databaseUrl });
+    await sibling.connect();
+    try {
+      await sibling.query('BEGIN');
+      await sibling.query(
+        `INSERT INTO incoming_emails ("id", "messageId", "fromAddress", "subject", "receivedAt", "headersJson")
+         VALUES ('winner', $1, 'a@example.com', 's', now(), '{}')`,
+        [estimateFixture.messageId],
+      );
+      const pending = callRoute(makeRequest(JSON.stringify(estimateFixture)), TOKEN);
+      await vi.waitFor(
+        async () => {
+          const { rows } = await sibling.query(
+            `SELECT count(*)::int AS n FROM pg_stat_activity
+             WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+          );
+          expect(rows[0].n).toBe(1);
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+      expect(attachmentFiles().length).toBe(filesBefore + 2);
+      await sibling.query('COMMIT');
+
+      const res = await pending;
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ id: 'winner', duplicate: true });
+    } finally {
+      await sibling.end();
+    }
+    expect(await ctx.prisma.incomingEmail.count()).toBe(1);
+    expect(await ctx.prisma.attachment.count()).toBe(0);
+    expect(attachmentFiles().length).toBe(filesBefore);
+    expect(enqueued).toEqual([]);
   });
 
   it('accepts a body of exactly 50 MB (boundary)', async () => {
