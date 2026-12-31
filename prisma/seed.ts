@@ -18,8 +18,9 @@ const CATEGORIES = [
 ];
 
 /**
- * Demo parts, covering all three link shapes — the UI treats them differently
- * and each one is a distinct surface:
+ * Demo parts, written only with `--demo` (`pnpm db:seed` passes it; the
+ * production boot command must not). They cover all three link shapes — the UI
+ * treats them differently and each one is a distinct surface:
  *   - AIR_FILTER → System   (the Parts card on the system detail page)
  *   - BULB       → Item     (the "parts" tab on the item detail page)
  *   - BULB       → nothing  (legal by design; the /parts list must still list it)
@@ -201,6 +202,10 @@ async function main() {
   });
   console.log(`Seeded ${SYSTEM_AUTO_COMPLETE_USER_ID} user.`);
 
+  // Opt-in, because production's web container runs this file on every boot.
+  // Without the flag the demo rows would land in a real database, come back
+  // after being deleted, and overwrite edits to the parts.
+  if (!process.argv.includes('--demo')) return;
   await seedDemoParts();
   console.log(`Seeded ${DEMO_PARTS.length} demo parts (system-linked, item-linked, unlinked).`);
 }

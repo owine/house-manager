@@ -38,12 +38,12 @@
     "db:generate": "cp prisma/schema.prisma node_modules/.schema.zmodel && zen generate --schema node_modules/.schema.zmodel --output lib/zenstack --no-version-check --no-tips",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts",
+    "db:seed": "tsx --env-file-if-exists=.env prisma/seed.ts --demo",
     "worker:dev": "tsx worker/index.ts",
     "worker:start": "tsx worker/index.ts"
   },
   "prisma": {
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts --demo"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

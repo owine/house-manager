@@ -231,7 +231,7 @@ You don't pass these at runtime — they're baked into the image at build time.
 | `pnpm verify` | lint + typecheck + test:unit (run before pushing) |
 | `pnpm db:generate` | Regenerate `lib/zenstack` from `prisma/schema.prisma` (ZenStack; commit the result) |
 | `pnpm db:migrate` / `db:deploy` | Prisma Migrate |
-| `pnpm db:seed` | Seed data |
+| `pnpm db:seed` | Seed the categories and system user, plus demo parts (`--demo`; the production boot runs the seed without it) |
 
 ## TypeScript toolchain
 

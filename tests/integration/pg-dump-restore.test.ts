@@ -93,7 +93,7 @@ async function seedRepresentativeRows(): Promise<void> {
     data: { email: 'backup-restore@example.com', name: 'Backup Restore' },
   });
   const category = await p.category.findUniqueOrThrow({ where: { slug: 'plumbing' } });
-  // From prisma/seed.ts, which also seeded three parts and two part_links.
+  // From prisma/seed.ts --demo, which also seeded three parts and two part_links.
   const systemId = 'seed-system-hvac';
   const item = await p.item.create({
     data: {
@@ -229,7 +229,7 @@ async function indexes(db: Client) {
 
 beforeAll(async () => {
   ctx = await setupIntegration();
-  execFileSync('pnpm', ['exec', 'tsx', 'prisma/seed.ts'], {
+  execFileSync('pnpm', ['exec', 'tsx', 'prisma/seed.ts', '--demo'], {
     env: { ...process.env, DATABASE_URL: ctx.stack.databaseUrl },
     stdio: 'inherit',
   });
