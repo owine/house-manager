@@ -31,6 +31,6 @@ export default defineConfig({
     url: env('DATABASE_URL'),
   },
   migrations: {
-    seed: 'tsx ./prisma/seed.ts',
+    seed: 'tsx ./prisma/seed.ts --demo',
   },
 });

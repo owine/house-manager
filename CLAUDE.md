@@ -29,7 +29,7 @@ pnpm test:local           # umbrella pre-merge: unit → integration → e2e →
 
 pnpm db:generate          # regenerate lib/zenstack from schema.prisma; commit the result
 pnpm db:migrate           # prisma migrate dev
-pnpm db:seed
+pnpm db:seed              # includes demo rows (--demo); prod boot runs the seed without it
 ```
 
 Use `pnpm` — never `npx`/`npm`. They emit pnpm-config warnings and bypass resolution.
