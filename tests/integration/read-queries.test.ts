@@ -38,20 +38,58 @@ beforeAll(async () => {
       { id: 's1', name: 'Attic', archivedAt: new Date() },
     ],
   });
+  // Newest first is i1, then i7 and i9 tied, then i5: not the order by name.
   await db.item.createMany({
     data: [
-      { id: 'i9', name: 'Same', categoryId: 'cat-a', location: 'Attic', systemId: 's2' },
-      { id: 'i5', name: 'Same', categoryId: 'cat-b', location: 'Garage' },
-      { id: 'i7', name: 'Same', categoryId: 'cat-a' },
-      { id: 'i1', name: 'Zebra 50%', categoryId: 'cat-b', purchaseDate: day('2026-07-14') },
+      {
+        id: 'i9',
+        name: 'Same',
+        categoryId: 'cat-a',
+        location: 'Attic',
+        systemId: 's2',
+        createdAt: day('2026-06-02'),
+      },
+      {
+        id: 'i5',
+        name: 'Same',
+        categoryId: 'cat-b',
+        location: 'Garage',
+        createdAt: day('2026-06-01'),
+      },
+      { id: 'i7', name: 'Same', categoryId: 'cat-a', createdAt: day('2026-06-02') },
+      {
+        id: 'i1',
+        name: 'Zebra 50%',
+        categoryId: 'cat-b',
+        purchaseDate: day('2026-07-14'),
+        createdAt: day('2026-06-03'),
+      },
       { id: 'i2', name: 'Archived', categoryId: 'cat-a', archivedAt: new Date() },
     ],
   });
   await db.part.createMany({
     data: [
-      { id: 'p3', name: 'Same', kind: 'BULB', sku: 'MPR_1500' },
-      { id: 'p1', name: 'Same', kind: 'BELT', model: 'MPRX1500' },
-      { id: 'p2', name: 'Filter', kind: 'AIR_FILTER', manufacturer: 'FILTRETE' },
+      {
+        id: 'p3',
+        name: 'Same',
+        kind: 'BULB',
+        sku: 'MPR_1500',
+        createdAt: day('2026-06-02'),
+      },
+      {
+        id: 'p2',
+        name: 'Filter',
+        kind: 'AIR_FILTER',
+        manufacturer: 'FILTRETE',
+        createdAt: day('2026-06-01'),
+      },
+      {
+        id: 'p1',
+        name: 'Same',
+        kind: 'BELT',
+        model: 'MPRX1500',
+        createdAt: day('2026-06-01'),
+      },
       { id: 'p4', name: 'Old', archivedAt: new Date() },
     ],
   });
@@ -150,6 +188,12 @@ describe('lists', () => {
       '@/lib/items/queries'
     );
     expect(ids((await listItems(params())).items)).toEqual(['i5', 'i7', 'i9', 'i1']);
+    expect(ids((await listItems(params({ sort: 'createdAt' }))).items)).toEqual([
+      'i1',
+      'i7',
+      'i9',
+      'i5',
+    ]);
     expect(ids((await listItems(params({ filters: { archived: ['true'] } }))).items)).toContain(
       'i2',
     );
@@ -198,7 +242,7 @@ describe('lists', () => {
     expect(ids((await listParts(params({ filters: { item: ['i1'] } }))).parts)).toEqual(['p3']);
     expect(ids((await listParts(params({ filters: { system: ['s2'] } }))).parts)).toEqual(['p2']);
     expect(ids((await listParts(params({ page: 2, pageSize: 2 }))).parts)).toEqual(['p3']);
-    expect((await listParts(params({ sort: 'createdAt' }))).parts).toHaveLength(3);
+    expect(ids((await listParts(params({ sort: 'createdAt' }))).parts)).toEqual(['p3', 'p1', 'p2']);
 
     expect(await listPartsForParent({ itemId: 'i9' })).toHaveLength(1);
     const part = await getPart('p3');
