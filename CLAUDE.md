@@ -59,6 +59,20 @@ your responsibility via `pnpm test:local`. Coverage is enforced once, in a dedic
 alone, so never "fix" a red coverage job by lowering a threshold in `vitest.config.ts`.
 The floor only ratchets up.
 
+CI's `lint` job covers more than `pnpm lint`: before the install it also runs hadolint on
+both Dockerfiles and arbitre on the GitHub Actions workflows. arbitre is **not** part of
+`pnpm lint` or `pnpm verify`, so run it yourself after touching `.github/workflows/`:
+
+```bash
+uvx arbitre@3.2.0 --profile correctness
+```
+
+Keep that exact spelling: Renovate tracks only `uvx arbitre@X.Y.Z`, and bumps it together
+with the Action. Have `shellcheck` installed, because without it the local command skips the
+`run:` script checks and still passes. CI passes `--shellcheck=shellcheck` so that a missing
+shellcheck fails there instead; don't drop that argument. zizmor (`zizmor.yml`) is a
+separate, security-focused check.
+
 ## Architecture
 
 **The database client is ZenStack 3, called `prisma`.** It keeps Prisma's query API, so
